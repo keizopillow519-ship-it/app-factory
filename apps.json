@@ -1,0 +1,10 @@
+[
+  {
+    "id": "001-invoice",
+    "name": "Simple Invoice Maker",
+    "tagline": "Make a clean invoice in your browser and save it as a PDF. No sign-up.",
+    "path": "apps/001-invoice/",
+    "launched": "2026-12-16",
+    "status": "live"
+  }
+]

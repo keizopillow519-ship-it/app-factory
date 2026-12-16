@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simple Invoice Maker — free, no sign-up, saves as PDF</title>
+<meta name="description" content="Make a clean, professional invoice in your browser and save it as a PDF. Free, no account, your data stays on your device.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.form{display:grid;gap:14px}
+.form h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.items{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 64px 92px 32px;gap:6px;align-items:end}
+.item button{height:38px;border:1px solid var(--line);background:transparent;border-radius:8px;color:var(--muted);cursor:pointer}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+/* the invoice sheet: always light, it is a document */
+.sheet{background:#fff;color:#1a1d22;border-radius:var(--radius);border:1px solid var(--line);padding:36px;min-height:600px;font-size:14px;position:sticky;top:16px}
+.sheet h3{font-size:28px;margin:0;letter-spacing:.02em}
+.sheet .muted{color:#69707d}
+.sheet .head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.sheet .parties{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:28px 0}
+.sheet .parties b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#69707d;margin-bottom:4px}
+.sheet pre{font:inherit;white-space:pre-wrap;margin:0}
+.sheet table{width:100%;border-collapse:collapse}
+.sheet th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#69707d;border-bottom:1px solid #dde1e7;padding:8px 0}
+.sheet td{padding:10px 0;border-bottom:1px solid #eef0f3;vertical-align:top}
+.sheet .num{text-align:right;font-variant-numeric:tabular-nums}
+.sheet .totals{margin-left:auto;width:min(280px,100%);margin-top:16px;display:grid;gap:6px}
+.sheet .totals div{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.sheet .grand{font-size:18px;font-weight:700;border-top:2px solid #1a1d22;padding-top:8px}
+.sheet .notes{margin-top:28px;color:#3c424c}
+.saved{font-size:12px;color:var(--muted)}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.sheet{position:static;padding:22px}}
+@media print{
+  @page{margin:14mm}
+  body *{visibility:hidden}
+  .sheet,.sheet *{visibility:visible}
+  .sheet{position:absolute;inset:0;border:0;border-radius:0;padding:0;min-height:0}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Simple Invoice Maker</h1><p>Fill in the left side, then save as PDF. No sign-up. Your data stays in this browser.</p></div>
+    <div class="actions">
+      <button class="btn" id="print" type="button">Download PDF</button>
+      <button class="btn ghost" id="reset" type="button">New invoice</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <form class="form card no-print" id="f" autocomplete="off">
+      <h2>Invoice</h2>
+      <div class="row">
+        <label>Invoice number<input id="number"></label>
+        <label>Currency<select id="currency"></select></label>
+      </div>
+      <div class="row">
+        <label>Issue date<input id="issued" type="date"></label>
+        <label>Due date<input id="due" type="date"></label>
+      </div>
+      <h2>From</h2>
+      <label>Your name or business<textarea id="from" rows="3" placeholder="Jane Doe Design&#10;12 Market Street, London&#10;jane@example.com"></textarea></label>
+      <h2>Bill to</h2>
+      <label>Client<textarea id="to" rows="3" placeholder="Acme Ltd.&#10;1 Main Road, New York"></textarea></label>
+      <h2>Items</h2>
+      <div class="items" id="items"></div>
+      <div><button class="btn ghost" type="button" id="add">+ Add item</button></div>
+      <div class="row">
+        <label>Tax (%)<input id="tax" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        <label>Discount<input id="discount" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      </div>
+      <label>Notes / payment details<textarea id="notes" rows="3" placeholder="Bank transfer to … · Thank you for your business!"></textarea></label>
+      <p class="saved" id="saved" aria-live="polite"></p>
+    </form>
+
+    <article class="sheet" id="sheet" aria-label="Invoice preview"></article>
+  </div>
+
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-invoice-v1";
+const CURRENCIES=["USD","EUR","GBP","JPY","CAD","AUD","INR","SGD","CHF","SEK","BRL","MXN"];
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+const plusDays=(d,n)=>{const t=new Date(d);t.setDate(t.getDate()+n);return t.toISOString().slice(0,10);};
+const blank=()=>({number:"INV-0001",currency:guessCurrency(),issued:today(),due:plusDays(today(),14),from:"",to:"",tax:"",discount:"",notes:"",items:[{desc:"",qty:1,price:""}]});
+function guessCurrency(){try{const r=new Intl.Locale(navigator.language).maximize().region;return {US:"USD",GB:"GBP",JP:"JPY",CA:"CAD",AU:"AUD",IN:"INR",SG:"SGD",CH:"CHF",SE:"SEK",BR:"BRL",MX:"MXN"}[r]||(["DE","FR","ES","IT","NL","IE","AT","BE","FI","PT"].includes(r)?"EUR":"USD");}catch{return "USD";}}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch{S=blank();}
+
+$("currency").innerHTML=CURRENCIES.map(c=>`<option>${c}</option>`).join("");
+const fields=["number","currency","issued","due","from","to","tax","discount","notes"];
+fields.forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+
+function money(n){try{return new Intl.NumberFormat(undefined,{style:"currency",currency:S.currency}).format(n||0);}catch{return (n||0).toFixed(2);}}
+const num=v=>{const x=parseFloat(v);return isNaN(x)?0:x;};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtDate=d=>{if(!d)return"";const t=new Date(d+"T00:00:00");return isNaN(t)?d:t.toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"});};
+
+function renderItems(){
+  $("items").innerHTML=S.items.map((it,i)=>`<div class="item">
+    <label>Description<input data-i="${i}" data-k="desc" value="${esc(it.desc)}" placeholder="Logo design"></label>
+    <label>Qty<input data-i="${i}" data-k="qty" type="number" min="0" step="any" inputmode="decimal" value="${esc(it.qty)}"></label>
+    <label>Price<input data-i="${i}" data-k="price" type="number" min="0" step="any" inputmode="decimal" value="${esc(it.price)}"></label>
+    <button type="button" data-del="${i}" aria-label="Remove item">×</button></div>`).join("");
+}
+$("items").addEventListener("input",e=>{const t=e.target;if(t.dataset.k){S.items[+t.dataset.i][t.dataset.k]=t.value;update();}});
+$("items").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;S.items.splice(+b.dataset.del,1);if(!S.items.length)S.items.push({desc:"",qty:1,price:""});renderItems();update();});
+$("add").addEventListener("click",()=>{S.items.push({desc:"",qty:1,price:""});renderItems();update();$("items").querySelector(".item:last-child input")?.focus();});
+
+let saveTimer;
+function update(){
+  const sub=S.items.reduce((s,it)=>s+num(it.qty)*num(it.price),0);
+  const disc=Math.min(num(S.discount),sub);
+  const tax=(sub-disc)*num(S.tax)/100;
+  const total=sub-disc+tax;
+  $("sheet").innerHTML=`
+    <div class="head"><div><h3>INVOICE</h3><div class="muted">${esc(S.number)}</div></div>
+      <div class="num"><div><span class="muted">Issued</span> ${esc(fmtDate(S.issued))}</div><div><span class="muted">Due</span> ${esc(fmtDate(S.due))}</div></div></div>
+    <div class="parties"><div><b>From</b><pre>${esc(S.from)||'<span class="muted">Your details</span>'}</pre></div><div><b>Bill to</b><pre>${esc(S.to)||'<span class="muted">Client details</span>'}</pre></div></div>
+    <table><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+    <tbody>${S.items.map(it=>`<tr><td>${esc(it.desc)||'<span class="muted">Item</span>'}</td><td class="num">${esc(it.qty)}</td><td class="num">${money(num(it.price))}</td><td class="num">${money(num(it.qty)*num(it.price))}</td></tr>`).join("")}</tbody></table>
+    <div class="totals"><div><span>Subtotal</span><span>${money(sub)}</span></div>
+      ${disc?`<div><span>Discount</span><span>−${money(disc)}</span></div>`:""}
+      ${num(S.tax)?`<div><span>Tax (${esc(S.tax)}%)</span><span>${money(tax)}</span></div>`:""}
+      <div class="grand"><span>Total due</span><span>${money(total)}</span></div></div>
+    ${S.notes?`<div class="notes"><pre>${esc(S.notes)}</pre></div>`:""}`;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));$("saved").textContent="Saved in this browser.";}catch{$("saved").textContent="";}},300);
+}
+$("print").addEventListener("click",()=>{const t=document.title;document.title=(S.number||"invoice").replace(/[^\w.-]+/g,"_");window.print();document.title=t;});
+$("reset").addEventListener("click",()=>{
+  const next=String(S.number||"INV-0000").replace(/(\d+)(?!.*\d)/,m=>String(+m+1).padStart(m.length,"0"));
+  const keep={from:S.from,currency:S.currency,tax:S.tax,notes:S.notes};
+  S={...blank(),...keep,number:next};
+  fields.forEach(k=>$(k).value=S[k]??"");renderItems();update();
+});
+renderItems();update();
+</script>
+</body>
+</html>
