@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Freelance Rate Calculator — find your hourly and day rate</title>
+<meta name="description" content="Work out the hourly and day rate you need as a freelancer from your income goal, expenses, tax and time off. Free, no sign-up, runs in your browser.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.form{display:grid;gap:14px}
+.form h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;color:var(--muted);margin:-6px 0 0}
+.result{display:grid;gap:14px;position:sticky;top:16px}
+.big{font-size:clamp(32px,7vw,44px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.big small{font-size:16px;font-weight:500;color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat span{display:block;font-size:12px;color:var(--muted)}
+.stat b{font-size:18px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.break{width:100%;border-collapse:collapse;font-size:14px}
+.break td{padding:6px 0;border-bottom:1px solid var(--line)}
+.break td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.warn{color:var(--warn);font-size:13px;margin:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:12px;color:var(--muted);margin:0}
+@media (max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}.result{position:static}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <h1>Freelance Rate Calculator</h1>
+    <p>What should you charge next year? Enter your goal, costs and time off. Nothing leaves this browser.</p>
+  </div>
+
+  <div class="layout">
+    <form class="form card" id="f" autocomplete="off" onsubmit="return false">
+      <h2>Your goal</h2>
+      <div class="row">
+        <label>Take-home pay per year<input id="income" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label>Currency<select id="currency"></select></label>
+      </div>
+      <div class="row">
+        <label>Business costs per year<input id="costs" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label>Tax rate (%)<input id="tax" type="number" min="0" max="90" step="any" inputmode="decimal"></label>
+      </div>
+      <p class="hint">Costs: software, equipment, insurance, accountant, health cover, pension…</p>
+      <h2>Your time</h2>
+      <div class="row">
+        <label>Weeks off per year<input id="weeksOff" type="number" min="0" max="51" step="any" inputmode="decimal"></label>
+        <label>Billable hours per week<input id="hours" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+      </div>
+      <p class="hint">Holidays, public holidays and sick days. Billable = hours a client pays for, not admin or sales.</p>
+      <div class="row">
+        <label>Hours in a day rate<input id="dayHours" type="number" min="1" max="24" step="any" inputmode="decimal"></label>
+        <label>Safety buffer (%)<input id="buffer" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+      </div>
+      <div class="actions"><button class="btn ghost" type="button" id="reset">Reset</button></div>
+    </form>
+
+    <section class="result card" aria-live="polite">
+      <div><span class="note">Your minimum hourly rate</span><div class="big" id="rate">—</div></div>
+      <div class="stats">
+        <div class="stat"><span>Day rate</span><b id="day">—</b></div>
+        <div class="stat"><span>Per week</span><b id="week">—</b></div>
+        <div class="stat"><span>Per month (avg)</span><b id="month">—</b></div>
+        <div class="stat"><span>Billable hours / year</span><b id="yearHours">—</b></div>
+      </div>
+      <table class="break" aria-label="Breakdown"><tbody id="breakdown"></tbody></table>
+      <p class="warn" id="warn" hidden></p>
+      <div class="actions"><button class="btn" type="button" id="copy">Copy summary</button><span class="note" id="copied"></span></div>
+      <p class="note">An estimate, not tax or financial advice. Your values are saved only in this browser (localStorage). Need to bill a client? Try the <a href="../001-invoice/">Simple Invoice Maker</a>.</p>
+    </section>
+  </div>
+
+  <footer class="site-foot"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-rate-v1";
+const CURRENCIES=["USD","EUR","GBP","JPY","CAD","AUD","INR","SGD","CHF","SEK","BRL","MXN"];
+const $=id=>document.getElementById(id);
+function guessCurrency(){try{const r=new Intl.Locale(navigator.language).maximize().region;return {US:"USD",GB:"GBP",JP:"JPY",CA:"CAD",AU:"AUD",IN:"INR",SG:"SGD",CH:"CHF",SE:"SEK",BR:"BRL",MX:"MXN"}[r]||(["DE","FR","ES","IT","NL","IE","AT","BE","FI","PT"].includes(r)?"EUR":"USD");}catch{return "USD";}}
+const defaults=()=>({income:60000,currency:guessCurrency(),costs:8000,tax:25,weeksOff:6,hours:25,dayHours:8,buffer:10});
+const fields=["income","currency","costs","tax","weeksOff","hours","dayHours","buffer"];
+let S;
+try{S={...defaults(),...(JSON.parse(localStorage.getItem(KEY))||{})};}catch{S=defaults();}
+
+$("currency").innerHTML=CURRENCIES.map(c=>`<option>${c}</option>`).join("");
+fields.forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+
+const num=v=>{const x=parseFloat(v);return isNaN(x)||x<0?0:x;};
+function money(n,dp){try{return new Intl.NumberFormat(undefined,{style:"currency",currency:S.currency,maximumFractionDigits:dp??0}).format(n);}catch{return n.toFixed(dp??0);}}
+let summary="",saveTimer;
+
+function update(){
+  const income=num(S.income),costs=num(S.costs),tax=Math.min(num(S.tax),90),buffer=num(S.buffer);
+  const weeks=Math.max(0,52-num(S.weeksOff)),hours=num(S.hours),dayHours=num(S.dayHours)||8;
+  const preTax=income/(1-tax/100);            // profit needed before tax
+  const revenue=(preTax+costs)*(1+buffer/100); // what clients must pay in a year
+  const yearHours=weeks*hours;
+  const warn=$("warn");
+  if(!yearHours||!revenue){
+    ["rate","day","week","month","yearHours"].forEach(id=>$(id).textContent="—");
+    $("breakdown").innerHTML="";
+    warn.hidden=false;warn.textContent=!yearHours?"Add at least one billable hour and one working week.":"Enter a take-home goal or costs to see a rate.";
+    summary="";save();return;
+  }
+  const rate=revenue/yearHours;
+  $("rate").innerHTML=`${money(rate,2)} <small>/ hour</small>`;
+  $("day").textContent=money(rate*dayHours);
+  $("week").textContent=money(revenue/weeks);
+  $("month").textContent=money(revenue/12);
+  $("yearHours").textContent=Math.round(yearHours).toLocaleString();
+  const rows=[["Take-home goal",income],["Tax ("+tax+"%)",preTax-income],["Business costs",costs],["Safety buffer ("+buffer+"%)",revenue-preTax-costs],["Revenue needed per year",revenue]];
+  $("breakdown").innerHTML=rows.map(([k,v],i)=>`<tr${i===rows.length-1?' style="font-weight:700"':""}><td>${k}</td><td>${money(v)}</td></tr>`).join("");
+  const msgs=[];
+  if(hours>40)msgs.push("Over 40 billable hours a week is hard to keep up. Most freelancers bill 20–30.");
+  warn.hidden=!msgs.length;warn.textContent=msgs.join(" ");
+  summary=`My freelance rate (${S.currency})\nHourly: ${money(rate,2)}\nDay (${dayHours}h): ${money(rate*dayHours)}\nRevenue needed per year: ${money(revenue)}\nBased on ${Math.round(yearHours)} billable hours/year, ${tax}% tax, ${buffer}% buffer.`;
+  save();
+}
+function save(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}},300);}
+
+$("copy").addEventListener("click",async()=>{
+  if(!summary)return;
+  try{await navigator.clipboard.writeText(summary);$("copied").textContent="Copied.";}
+  catch{$("copied").textContent="Copy failed — select the numbers manually.";}
+  setTimeout(()=>$("copied").textContent="",2000);
+});
+$("reset").addEventListener("click",()=>{S=defaults();fields.forEach(k=>$(k).value=S[k]);update();});
+update();
+</script>
+</body>
+</html>
