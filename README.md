@@ -12,6 +12,7 @@ One small, useful web app every day. English, worldwide, free to try.
 |---|---|---|
 | 001 | [Simple Invoice Maker](apps/001-invoice/) | 2026-12-16 |
 | 002 | [Freelance Rate Calculator](apps/002-rate-calculator/) | 2026-12-17 |
+| 003 | [Price, Markup & Margin Calculator](apps/003-margin-calculator/) | 2026-12-18 |
 
 ## Publishing
 Static files only. Served with GitHub Pages from `main` (root).

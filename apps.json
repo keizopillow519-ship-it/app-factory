@@ -14,5 +14,13 @@
     "path": "apps/002-rate-calculator/",
     "launched": "2026-12-17",
     "status": "live"
+  },
+  {
+    "id": "003-margin-calculator",
+    "name": "Price, Markup & Margin Calculator",
+    "tagline": "Find the price for the margin you want, after card fees, and check a sale before you run it.",
+    "path": "apps/003-margin-calculator/",
+    "launched": "2026-12-18",
+    "status": "live"
   }
 ]

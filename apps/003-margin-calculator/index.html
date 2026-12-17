@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Price, Markup &amp; Margin Calculator — for small shops</title>
+<meta name="description" content="Find the selling price for the profit margin you want, including card fees. Check what a sale discount does to your margin. Free, no sign-up, runs in your browser.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 16px;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.form{display:grid;gap:14px}
+.form h2,.out h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink);border-radius:999px;padding:7px 8px;font:600 13px var(--f-ui);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.out{display:grid;gap:14px}
+.big{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.sub{color:var(--muted);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.neg{color:#c0392b}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .neg{color:#ff8a7a}}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.hidden{display:none}
+@media (max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><h1>Price, Markup &amp; Margin Calculator</h1>
+    <p>For small shops and makers. Find the right price, see your real profit after card fees, and check a sale before you run it. Your numbers stay in this browser.</p></div>
+
+  <div class="layout">
+    <form class="form card" id="f" autocomplete="off" onsubmit="return false">
+      <h2>I want to</h2>
+      <div class="seg" role="group" aria-label="Mode">
+        <button type="button" data-mode="price" aria-pressed="true">Find my price</button>
+        <button type="button" data-mode="check" aria-pressed="false">Check a price</button>
+      </div>
+      <div class="row">
+        <label>Cost per item<input id="cost" type="number" min="0" step="any" inputmode="decimal" placeholder="12.00"></label>
+        <label>Currency<select id="currency"></select></label>
+      </div>
+      <label id="wMargin">Target profit margin (%)<input id="margin" type="number" min="0" max="95" step="any" inputmode="decimal" placeholder="40"></label>
+      <label id="wPrice" class="hidden">Selling price<input id="price" type="number" min="0" step="any" inputmode="decimal" placeholder="24.00"></label>
+      <h2>Fees per sale (optional)</h2>
+      <div class="row">
+        <label>Payment / platform fee (%)<input id="feePct" type="number" min="0" max="50" step="any" inputmode="decimal" placeholder="2.9"></label>
+        <label>Fixed fee per order<input id="feeFix" type="number" min="0" step="any" inputmode="decimal" placeholder="0.30"></label>
+      </div>
+      <p class="sub">Shipping, packaging or labour? Add them into “Cost per item”.</p>
+    </form>
+
+    <section class="out card" aria-live="polite">
+      <h2 id="outTitle">Sell it for</h2>
+      <div class="big" id="big">—</div>
+      <div class="sub" id="bigSub">Enter a cost to start.</div>
+      <div class="stats">
+        <div class="stat"><b id="sProfit">—</b><span>Profit per item</span></div>
+        <div class="stat"><b id="sMargin">—</b><span>Margin (of price)</span></div>
+        <div class="stat"><b id="sMarkup">—</b><span>Markup (on cost)</span></div>
+        <div class="stat"><b id="sFees">—</b><span>Fees per sale</span></div>
+      </div>
+      <h2>If you run a sale</h2>
+      <table><thead><tr><th>Discount</th><th>Price</th><th>Profit</th><th>Margin</th></tr></thead><tbody id="sale"></tbody></table>
+      <p class="sub" id="breakeven"></p>
+      <div><button class="btn ghost" type="button" id="copy">Copy summary</button> <span class="sub" id="copied"></span></div>
+    </section>
+  </div>
+
+  <p class="sub" style="margin-top:16px">Margin = profit ÷ selling price. Markup = profit ÷ cost. Results are estimates; check your own fees and taxes. Nothing you type is sent anywhere — it is saved only in this browser.</p>
+  <footer class="site-foot"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+<script>
+const KEY="af-margin-v1";
+const CUR=["USD","EUR","GBP","CAD","AUD","JPY","INR","SGD","NZD","CHF","SEK","BRL","MXN"];
+const $=id=>document.getElementById(id);
+function guessCurrency(){try{const r=new Intl.Locale(navigator.language).maximize().region;return {US:"USD",GB:"GBP",JP:"JPY",CA:"CAD",AU:"AUD",NZ:"NZD",IN:"INR",SG:"SGD",CH:"CHF",SE:"SEK",BR:"BRL",MX:"MXN"}[r]||(["DE","FR","ES","IT","NL","IE","AT","BE","FI","PT"].includes(r)?"EUR":"USD");}catch{return "USD";}}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||null;}catch{S=null;}
+S=Object.assign({mode:"price",cost:"",currency:guessCurrency(),margin:"40",price:"",feePct:"",feeFix:""},S||{});
+$("currency").innerHTML=CUR.map(c=>`<option>${c}</option>`).join("");
+const F=["cost","currency","margin","price","feePct","feeFix"];
+F.forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{S.mode=b.dataset.mode;update();}));
+const n=v=>{const x=parseFloat(v);return isFinite(x)?x:0;};
+const money=v=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:S.currency}).format(v);}catch{return v.toFixed(2);}};
+const pct=v=>isFinite(v)?(Math.round(v*10)/10)+"%":"—";
+function calc(price,cost,fp,ff){const fees=price*fp/100+ff;const profit=price-cost-fees;return {price,fees,profit,margin:price>0?profit/price*100:NaN,markup:cost>0?profit/cost*100:NaN};}
+let summary="";
+function update(){
+  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===S.mode)));
+  $("wMargin").classList.toggle("hidden",S.mode!=="price");$("wPrice").classList.toggle("hidden",S.mode!=="check");
+  const cost=n(S.cost),fp=n(S.feePct),ff=n(S.feeFix);
+  let price=NaN,note="";
+  if(S.mode==="price"){
+    const m=n(S.margin);
+    $("outTitle").textContent="Sell it for";
+    if(m+fp>=100){note="Margin plus fee % must be under 100%.";}
+    else if(cost>0||ff>0){price=(cost+ff)/(1-(m+fp)/100);note=`For a ${pct(m)} margin after fees.`;}
+  }else{
+    $("outTitle").textContent="Your profit per item";
+    price=n(S.price);if(!(price>0))price=NaN;
+  }
+  const out=["sProfit","sMargin","sMarkup","sFees"];
+  if(!(price>0)||!(cost>0||ff>0)){
+    $("big").textContent="—";$("bigSub").textContent=note||"Enter a cost"+(S.mode==="check"?" and a price":"")+" to start.";
+    out.forEach(k=>$(k).textContent="—");$("sale").innerHTML="";$("breakeven").textContent="";summary="";save();return;
+  }
+  const r=calc(price,cost,fp,ff);
+  $("big").textContent=S.mode==="price"?money(r.price):money(r.profit);
+  $("big").classList.toggle("neg",r.profit<0);
+  $("bigSub").textContent=S.mode==="price"?note:(r.profit<0?"You lose money on each sale at this price.":`At ${money(price)} per item.`);
+  $("sProfit").textContent=money(r.profit);$("sProfit").classList.toggle("neg",r.profit<0);
+  $("sMargin").textContent=pct(r.margin);$("sMarkup").textContent=pct(r.markup);$("sFees").textContent=money(r.fees);
+  $("sale").innerHTML=[10,15,20,25,30,40,50].map(d=>{const s=calc(price*(1-d/100),cost,fp,ff);return `<tr><td>${d}% off</td><td>${money(s.price)}</td><td class="${s.profit<0?"neg":""}">${money(s.profit)}</td><td class="${s.profit<0?"neg":""}">${pct(s.margin)}</td></tr>`;}).join("");
+  const be=fp<100?(cost+ff)/(1-fp/100):NaN;
+  const maxOff=price>0?Math.max(0,(1-be/price)*100):0;
+  $("breakeven").textContent=`Break-even price: ${money(be)}. The deepest discount before you lose money is about ${Math.floor(maxOff)}% off.`;
+  summary=`Cost ${money(cost)} · Price ${money(r.price)} · Fees ${money(r.fees)} · Profit ${money(r.profit)} · Margin ${pct(r.margin)} · Markup ${pct(r.markup)} · Break-even ${money(be)}`;
+  save();
+}
+let t;const flush=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}};function save(){clearTimeout(t);t=setTimeout(flush,300);}
+addEventListener("pagehide",flush);
+$("copy").addEventListener("click",async()=>{if(!summary){$("copied").textContent="Nothing to copy yet.";return;}try{await navigator.clipboard.writeText(summary);$("copied").textContent="Copied.";}catch{$("copied").textContent=summary;}});
+update();
+</script>
+</body>
+</html>
