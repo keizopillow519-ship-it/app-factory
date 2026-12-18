@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gift Exchange Name Drawer — free, no sign-up</title>
+<meta name="description" content="Draw names for a holiday gift exchange in seconds. Add rules like 'partners can't draw each other', set a budget, then pass the phone or send each person a private link. No sign-up, no emails collected.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 16px;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.col{display:grid;gap:14px}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.add{display:flex;gap:8px}.add input{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;font-size:14px;max-width:100%}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px;border-radius:999px}
+.x:hover{color:var(--ink)}
+.sub{color:var(--muted);font-size:13px;margin:0}
+.err{color:#c0392b;font-size:14px;margin:0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .err{color:#ff8a7a}}
+:root[data-theme="dark"] .err{color:#ff8a7a}
+.people{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.person{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.person b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person.seen b{color:var(--muted);text-decoration:line-through}
+.btn.sm{padding:5px 12px;font-size:13px}
+.reveal{text-align:center;display:grid;gap:10px;padding:28px 16px}
+.reveal .big{font-size:30px;font-weight:700;overflow-wrap:anywhere}
+.hidden{display:none!important}
+@media (max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><h1>Gift Exchange Name Drawer</h1>
+    <p>Draw names for your office, family or friends' gift exchange. Add “can't draw” rules, then pass the phone around or send each person a private link. Everything stays in this browser.</p></div>
+
+  <section id="reveal" class="card reveal hidden" aria-live="polite"></section>
+
+  <div class="layout" id="main">
+    <div class="col card">
+      <h2>1 · Who's in?</h2>
+      <form class="add" id="addF" onsubmit="return false">
+        <input id="name" maxlength="40" placeholder="Add a name, e.g. Sam" aria-label="Name" autocomplete="off">
+        <button class="btn" id="addB" type="submit">Add</button>
+      </form>
+      <ul class="chips" id="names"></ul>
+      <p class="sub" id="count"></p>
+
+      <h2>2 · Rules (optional)</h2>
+      <p class="sub">Who should <em>not</em> draw each other? For example, partners or people who live together.</p>
+      <div class="row">
+        <label>Person<select id="exA"></select></label>
+        <label>Can't draw<select id="exB"></select></label>
+      </div>
+      <div><button class="btn ghost sm" id="exAdd" type="button">Add rule (both ways)</button></div>
+      <ul class="chips" id="rules"></ul>
+
+      <h2>3 · Details (optional)</h2>
+      <div class="row">
+        <label>Gift budget<input id="budget" maxlength="30" placeholder="$25"></label>
+        <label>Exchange date<input id="date" type="date"></label>
+      </div>
+      <label>Note for everyone<input id="note" maxlength="120" placeholder="Bring it wrapped!"></label>
+      <p class="err" id="err" role="alert"></p>
+      <div><button class="btn" id="draw" type="button">Draw names</button></div>
+    </div>
+
+    <div class="col card">
+      <h2>4 · Reveal</h2>
+      <div id="empty"><p class="sub">Add at least 3 names and press <b>Draw names</b>. Nobody, including you, sees who got whom.</p></div>
+      <div id="done" class="hidden col">
+        <p class="sub"><b>Pass the phone:</b> each person taps their own name, sees their match, then hides it.<br><b>Or send links:</b> copy each person's private link and message it to them.</p>
+        <ul class="people" id="people"></ul>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost sm" id="redraw" type="button">Draw again</button>
+          <button class="btn ghost sm" id="reset" type="button">Start over</button>
+        </div>
+        <p class="sub">Links carry the match in the link itself (lightly scrambled, not encrypted). Nothing is sent to us.</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="sub" style="margin-top:16px">Privacy: names stay in this browser (local storage). No sign-up, no email addresses, no server. “Start over” clears everything.</p>
+  <footer class="site-foot"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+<script>
+const KEY='af-004-gift';const $=id=>document.getElementById(id);
+const blank=()=>({names:[],rules:[],budget:'',date:'',note:'',pairs:null,seen:[]});
+let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=(a,b)=>a<b?a+'\u0001'+b:b+'\u0001'+a;
+
+/* Private links: data in the URL hash (never sent to a server). Lightly scrambled so a glance doesn't spoil it. */
+function enc(o){const s=unescape(encodeURIComponent(JSON.stringify(o)));let r='';for(let i=0;i<s.length;i++)r+=String.fromCharCode(s.charCodeAt(i)^0x5a);return btoa(r).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function dec(t){let s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));let r='';for(let i=0;i<s.length;i++)r+=String.fromCharCode(s.charCodeAt(i)^0x5a);return JSON.parse(decodeURIComponent(escape(r)));}
+
+function showReveal(giver,giftee,fromLink){
+  const r=$('reveal');const extra=[S.budget||'',S.date||'',S.note||''];
+  const [b,d,n]=fromLink?[fromLink.b||'',fromLink.d||'',fromLink.n||'']:extra;
+  r.innerHTML=`<p class="sub">Hi ${esc(giver)}, you're getting a gift for</p>
+    <div class="big" id="match">${esc(giftee)}</div>
+    ${b?`<p class="sub">Budget: ${esc(b)}</p>`:''}${d?`<p class="sub">Exchange: ${esc(d)}</p>`:''}${n?`<p class="sub">${esc(n)}</p>`:''}
+    <div><button class="btn" id="hideB" type="button">${fromLink?'Got it':'Hide and pass on'}</button></div>`;
+  r.classList.remove('hidden');$('main').classList.add('hidden');
+  $('hideB').onclick=()=>{r.classList.add('hidden');r.innerHTML='';
+    if(fromLink){r.innerHTML='<p class="sub">Keep it secret. You can close this page.</p><div><a class="btn ghost sm" href="./">Make your own gift exchange</a></div>';r.classList.remove('hidden');history.replaceState(null,'',location.pathname);}
+    else{$('main').classList.remove('hidden');}};
+}
+
+function draw(){
+  const N=S.names,n=N.length;const bad=new Set(S.rules.map(r=>key(r[0],r[1])));
+  const ok=(a,b)=>a!==b&&!bad.has(key(a,b));
+  for(let t=0;t<2000;t++){
+    const p=N.slice();for(let i=n-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[p[i],p[j]]=[p[j],p[i]];}
+    if(N.every((a,i)=>ok(a,p[i]))){const m={};N.forEach((a,i)=>m[a]=p[i]);return m;}
+  }
+  return null;
+}
+
+function render(){
+  $('names').innerHTML=S.names.map((x,i)=>`<li class="chip"><span>${esc(x)}</span><button class="x" data-del="${i}" aria-label="Remove ${esc(x)}">×</button></li>`).join('');
+  $('count').textContent=S.names.length?`${S.names.length} ${S.names.length===1?'person':'people'}`:'';
+  const opts='<option value="">—</option>'+S.names.map(x=>`<option>${esc(x)}</option>`).join('');
+  const a=$('exA').value,b=$('exB').value;$('exA').innerHTML=opts;$('exB').innerHTML=opts;$('exA').value=a;$('exB').value=b;
+  $('rules').innerHTML=S.rules.map((r,i)=>`<li class="chip"><span>${esc(r[0])} ⇄ ${esc(r[1])}</span><button class="x" data-rule="${i}" aria-label="Remove rule">×</button></li>`).join('');
+  $('budget').value=S.budget;$('date').value=S.date;$('note').value=S.note;
+  const has=!!S.pairs;$('empty').classList.toggle('hidden',has);$('done').classList.toggle('hidden',!has);
+  if(has){$('people').innerHTML=Object.keys(S.pairs).map((g,i)=>`<li class="person${S.seen.includes(g)?' seen':''}"><b>${esc(g)}</b>
+    <button class="btn sm" data-show="${i}" type="button">I'm ${esc(g)}</button>
+    <button class="btn ghost sm" data-link="${i}" type="button">Copy link</button></li>`).join('');}
+}
+
+function addName(){const v=$('name').value.trim().replace(/\s+/g,' ');$('err').textContent='';
+  if(!v)return;if(S.names.some(x=>x.toLowerCase()===v.toLowerCase())){$('err').textContent=`“${v}” is already in. Add a last initial to tell them apart.`;return;}
+  if(S.names.length>=60){$('err').textContent='Up to 60 people.';return;}
+  S.names.push(v);S.pairs=null;S.seen=[];$('name').value='';save();render();$('name').focus();}
+$('addF').addEventListener('submit',addName);
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.del!==undefined){const nm=S.names[+t.dataset.del];S.names.splice(+t.dataset.del,1);S.rules=S.rules.filter(r=>!r.includes(nm));S.pairs=null;S.seen=[];save();render();}
+  else if(t.dataset.rule!==undefined){S.rules.splice(+t.dataset.rule,1);S.pairs=null;S.seen=[];save();render();}
+  else if(t.dataset.show!==undefined){const g=Object.keys(S.pairs)[+t.dataset.show];
+    if(S.seen.includes(g)&&!confirm(`${g} has already looked. Show again?`))return;
+    if(!S.seen.includes(g))S.seen.push(g);save();render();showReveal(g,S.pairs[g]);}
+  else if(t.dataset.link!==undefined){const g=Object.keys(S.pairs)[+t.dataset.link];
+    const url=location.origin+location.pathname+'#r='+enc({g,t:S.pairs[g],b:S.budget,d:S.date,n:S.note});
+    const done=()=>{t.textContent='Copied';setTimeout(()=>t.textContent='Copy link',1500);};
+    if(navigator.clipboard)navigator.clipboard.writeText(url).then(done,()=>prompt('Copy this link:',url));else prompt('Copy this link:',url);}
+});
+$('exAdd').onclick=()=>{const a=$('exA').value,b=$('exB').value;$('err').textContent='';
+  if(!a||!b||a===b){$('err').textContent='Pick two different people.';return;}
+  if(S.rules.some(r=>key(r[0],r[1])===key(a,b)))return;S.rules.push([a,b]);S.pairs=null;S.seen=[];save();render();};
+['budget','date','note'].forEach(id=>$(id).addEventListener('input',()=>{S[id]=$(id).value;save();}));
+function doDraw(){$('err').textContent='';
+  if(S.names.length<3){$('err').textContent='Add at least 3 people.';return;}
+  const m=draw();if(!m){$('err').textContent='These rules make a fair draw impossible. Remove a rule and try again.';return;}
+  S.pairs=m;S.seen=[];save();render();}
+$('draw').onclick=doDraw;
+$('redraw').onclick=()=>{if(confirm('Draw again? Links you already sent will be wrong.'))doDraw();};
+$('reset').onclick=()=>{if(confirm('Clear all names, rules and the draw?')){S=blank();save();render();}};
+
+const m=location.hash.match(/^#r=([\w-]+)$/);
+if(m){try{const o=dec(m[1]);showReveal(o.g,o.t,o);}catch{render();}}
+render();
+</script>
+</body>
+</html>
