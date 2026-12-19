@@ -30,5 +30,13 @@
     "path": "apps/004-gift-exchange/",
     "launched": "2026-12-19",
     "status": "live"
+  },
+  {
+    "id": "005-holiday-hours",
+    "name": "Holiday Hours Sign Maker",
+    "tagline": "Make a printable 'closed for the holidays' sign for your door, and copy the same hours as text.",
+    "path": "apps/005-holiday-hours/",
+    "launched": "2026-12-20",
+    "status": "live"
   }
 ]

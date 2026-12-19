@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Holiday Hours Sign Maker — printable closed / opening hours notice</title>
+<meta name="description" content="Make a clean holiday hours sign for your shop door in one minute. Print it or save as PDF, and copy the same hours as text for social posts. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.form{display:grid;gap:14px}
+.form h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.days{display:grid;gap:10px}
+.day{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 32px;gap:6px;align-items:end;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.day .times{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.day button{height:38px;border:1px solid var(--line);background:transparent;border-radius:8px;color:var(--muted);cursor:pointer}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.hint,.saved{font-size:12px;color:var(--muted);margin:0}
+/* the sign: always light, it is a printed page */
+.sign{background:#fff;color:#16181c;border-radius:var(--radius);border:1px solid var(--line);padding:40px 32px;text-align:center;position:sticky;top:16px;aspect-ratio:1/1.414;display:flex;flex-direction:column;justify-content:center;gap:18px;overflow:hidden}
+.sign .shop{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:#5b616b;word-break:break-word}
+.sign h3{font-size:clamp(28px,6vw,46px);line-height:1.1;margin:0;word-break:break-word}
+.sign .rule{width:64px;height:3px;background:var(--sc,#16181c);margin:0 auto}
+.sign table{margin:0 auto;border-collapse:collapse;font-size:clamp(15px,2.6vw,20px);max-width:100%}
+.sign td{padding:7px 10px;border-bottom:1px solid #eceef1;text-align:left;vertical-align:top}
+.sign td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.sign .closed{color:var(--sc,#16181c)}
+.sign .note{font-size:16px;color:#3a3f47;white-space:pre-wrap;word-break:break-word}
+.swatches{display:flex;gap:8px}
+.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.swatches button[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:2px}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.sign{position:static;padding:28px 18px}}
+@media print{
+  @page{margin:12mm}
+  body *{visibility:hidden}
+  .sign,.sign *{visibility:visible}
+  .sign{position:absolute;inset:0;border:0;border-radius:0;aspect-ratio:auto;height:100%}
+  .sign h3{font-size:56px}.sign table{font-size:24px}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Holiday Hours Sign Maker</h1><p>Tell customers when you're closed. Print it for the door, copy it for your posts. No sign-up.</p></div>
+    <div class="actions">
+      <button class="btn" id="print" type="button">Print / Save PDF</button>
+      <button class="btn ghost" id="copy" type="button">Copy as text</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <form class="form card no-print" id="f" autocomplete="off">
+      <div class="row">
+        <label>Business name<input id="shop" placeholder="Corner Bakery"></label>
+        <label>Heading<input id="title"></label>
+      </div>
+      <h2>Days</h2>
+      <div class="days" id="days"></div>
+      <div class="actions">
+        <button class="btn ghost" type="button" id="add">+ Add day</button>
+        <button class="btn ghost" type="button" id="preset">Fill Christmas &amp; New Year</button>
+      </div>
+      <label>Note (optional)<textarea id="note" rows="3" placeholder="Back to normal hours on Jan 2. Thank you and happy holidays!"></textarea></label>
+      <label>Accent colour</label>
+      <div class="swatches" id="sw"></div>
+      <p class="saved" id="saved" aria-live="polite"></p>
+    </form>
+
+    <article class="sign" id="sign" aria-label="Sign preview"></article>
+  </div>
+
+  <p class="hint no-print" style="margin-top:16px">Privacy: everything you type stays in this browser (saved locally so it is still here next time). Nothing is sent to a server.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-holiday-hours-v1";
+const COLORS=["#16181c","#b3261e","#1f6f43","#2f5bea","#9a6a00"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function season(){const n=new Date(),y=n.getMonth()===0?n.getFullYear()-1:n.getFullYear();return y;}
+function presetDays(){const y=season();return [
+  {date:`${y}-12-24`,mode:"open",from:"09:00",to:"14:00"},
+  {date:`${y}-12-25`,mode:"closed"},{date:`${y}-12-26`,mode:"closed"},
+  {date:`${y}-12-31`,mode:"open",from:"09:00",to:"15:00"},
+  {date:`${y+1}-01-01`,mode:"closed"}];}
+const blank=()=>({shop:"",title:"Holiday Hours",note:"",color:COLORS[1],days:presetDays()});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch{S=blank();}
+if(!Array.isArray(S.days))S.days=[];
+
+const fmtDate=d=>{const t=new Date(d+"T00:00:00");return isNaN(t)?"":t.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});};
+const fmtTime=t=>{if(!t)return"";const[h,m]=t.split(":").map(Number);const d=new Date(2000,0,1,h,m);return d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});};
+const label=d=>d.mode==="closed"?"Closed":d.mode==="normal"?"Normal hours":`${fmtTime(d.from)} – ${fmtTime(d.to)}`;
+
+["shop","title","note"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+$("sw").innerHTML=COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join("");
+$("sw").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b){S.color=b.dataset.c;update();}});
+
+function renderDays(){
+  $("days").innerHTML=S.days.map((d,i)=>`<div class="day">
+    <label>Date<input type="date" data-i="${i}" data-k="date" value="${esc(d.date)}"></label>
+    <label>Status<select data-i="${i}" data-k="mode">
+      <option value="closed"${d.mode==="closed"?" selected":""}>Closed</option>
+      <option value="open"${d.mode==="open"?" selected":""}>Special hours</option>
+      <option value="normal"${d.mode==="normal"?" selected":""}>Normal hours</option></select></label>
+    <button type="button" data-del="${i}" aria-label="Remove day">×</button>
+    ${d.mode==="open"?`<div class="times"><label>Opens<input type="time" data-i="${i}" data-k="from" value="${esc(d.from||"09:00")}"></label><label>Closes<input type="time" data-i="${i}" data-k="to" value="${esc(d.to||"17:00")}"></label></div>`:""}
+  </div>`).join("");
+}
+$("days").addEventListener("input",e=>{const t=e.target;if(!t.dataset.k)return;const d=S.days[+t.dataset.i];d[t.dataset.k]=t.value;
+  if(t.dataset.k==="mode"){if(d.mode==="open"){d.from=d.from||"09:00";d.to=d.to||"17:00";}renderDays();}update();});
+$("days").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;S.days.splice(+b.dataset.del,1);renderDays();update();});
+$("add").addEventListener("click",()=>{const last=S.days[S.days.length-1];let n=new Date();if(last&&last.date){n=new Date(last.date+"T00:00:00");n.setDate(n.getDate()+1);}
+  S.days.push({date:iso(n),mode:"closed"});renderDays();update();});
+$("preset").addEventListener("click",()=>{if(S.days.length&&!confirm("Replace your days with Christmas & New Year dates?"))return;S.days=presetDays();renderDays();update();});
+
+const sorted=()=>[...S.days].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+let saveTimer;
+function update(){
+  $("sign").style.setProperty("--sc",S.color);
+  [...$("sw").children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.c===S.color)));
+  const rows=sorted().filter(d=>d.date);
+  $("sign").innerHTML=`${S.shop?`<div class="shop">${esc(S.shop)}</div>`:""}
+    <h3>${esc(S.title)||"Holiday Hours"}</h3><div class="rule"></div>
+    ${rows.length?`<table><tbody>${rows.map(d=>`<tr><td>${esc(fmtDate(d.date))}</td><td class="${d.mode==="closed"?"closed":""}">${esc(label(d))}</td></tr>`).join("")}</tbody></table>`:'<p style="color:#8a9099">Add a day on the left.</p>'}
+    ${S.note?`<div class="note">${esc(S.note)}</div>`:""}`;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(save,300);
+}
+function save(){clearTimeout(saveTimer);try{localStorage.setItem(KEY,JSON.stringify(S));$("saved").textContent="Saved in this browser.";}catch{$("saved").textContent="";}}
+addEventListener("pagehide",save);
+function asText(){
+  const head=[S.shop,S.title||"Holiday Hours"].filter(Boolean).join(" — ");
+  const lines=sorted().filter(d=>d.date).map(d=>`${fmtDate(d.date)}: ${label(d)}`);
+  return [head,"",...lines,...(S.note?["",S.note]:[])].join("\n");
+}
+$("copy").addEventListener("click",async()=>{const t=asText();try{await navigator.clipboard.writeText(t);$("saved").textContent="Copied. Paste it into your post, website or business listing.";}
+  catch{prompt("Copy this text:",t);}});
+$("print").addEventListener("click",()=>{const t=document.title;document.title=((S.shop||"holiday")+"-hours").replace(/[^\w.-]+/g,"_");window.print();document.title=t;});
+renderDays();update();
+</script>
+</body>
+</html>
