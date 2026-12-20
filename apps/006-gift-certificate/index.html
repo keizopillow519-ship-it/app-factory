@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gift Certificate Maker — printable gift vouchers for small businesses</title>
+<meta name="description" content="Make a printable gift certificate for your shop, salon or studio in one minute. Unique code, value, expiry, and a simple list to track which ones were redeemed. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+.form{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.hint,.saved{font-size:12px;color:var(--muted);margin:0}
+.code{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end}
+.code button{height:38px}
+.swatches{display:flex;gap:8px}
+.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.swatches button[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:2px}
+/* certificate: always light, it is printed */
+.cert{background:#fff;color:#16181c;border-radius:var(--radius);border:1px solid var(--line);padding:14px;position:sticky;top:16px}
+.cert .in{border:2px solid var(--cc,#16181c);border-radius:8px;padding:22px 20px;display:grid;gap:10px;text-align:center;aspect-ratio:1.9/1;align-content:center;overflow:hidden}
+.cert .biz{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#5b616b;word-break:break-word}
+.cert h3{margin:0;font-size:clamp(22px,4.6vw,34px);line-height:1.1;color:var(--cc,#16181c)}
+.cert .val{font-size:clamp(20px,4vw,30px);font-weight:700;word-break:break-word}
+.cert .msg{font-size:14px;color:#3a3f47;white-space:pre-wrap;word-break:break-word}
+.cert .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#5b616b;border-top:1px solid #eceef1;padding-top:8px;text-align:left}
+.cert .meta b{color:#16181c;font-family:var(--f-mono)}
+.cert .terms{font-size:11px;color:#6b717b;word-break:break-word}
+.log{margin-top:16px}
+.log h2{font-size:16px;margin:0 0 8px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl td.c{font-family:var(--f-mono);word-break:break-all}
+.tbl .done td{color:var(--muted);text-decoration:line-through}
+.tbl .done td:last-child{text-decoration:none}
+.tbl button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
+.tblwrap{overflow-x:auto}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.cert{position:static}.cert .in{aspect-ratio:auto;padding:20px 14px}}
+@media print{
+  @page{margin:12mm}
+  body *{visibility:hidden}
+  .cert,.cert *{visibility:visible}
+  .cert{position:absolute;left:0;top:0;width:100%;border:0;padding:0}
+  .cert .in{aspect-ratio:1.9/1}
+  .cert h3{font-size:40px}.cert .val{font-size:34px}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Gift Certificate Maker</h1><p>A printable gift voucher for your shop, with its own code. Keep track of what was redeemed. No sign-up.</p></div>
+    <div class="actions">
+      <button class="btn" id="print" type="button">Print / Save PDF</button>
+      <button class="btn ghost" id="issue" type="button">Save to my list</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <form class="form card no-print" id="f" autocomplete="off">
+      <div class="row">
+        <label>Business name<input id="biz" placeholder="Willow Hair Studio"></label>
+        <label>Heading<input id="title"></label>
+      </div>
+      <label>Value or service<input id="value" placeholder="$50 or One 60-min massage"></label>
+      <div class="row">
+        <label>To<input id="to" placeholder="Sam"></label>
+        <label>From<input id="from" placeholder="Alex"></label>
+      </div>
+      <label>Message (optional)<textarea id="msg" rows="2" placeholder="Merry Christmas! Treat yourself."></textarea></label>
+      <div class="row">
+        <div class="code"><label>Code<input id="code"></label><button class="btn ghost" type="button" id="newcode" aria-label="New code">New</button></div>
+        <label>Valid until (optional)<input id="exp" type="date"></label>
+      </div>
+      <label>Small print<input id="terms"></label>
+      <label>Contact line (optional)<input id="contact" placeholder="willowhair.com · 555-0134"></label>
+      <label>Accent colour</label>
+      <div class="swatches" id="sw"></div>
+      <p class="hint">Expiry rules for gift certificates differ by country and state. Check yours before you set a date.</p>
+      <p class="saved" id="saved" aria-live="polite"></p>
+    </form>
+
+    <article class="cert" id="cert" aria-label="Certificate preview"><div class="in" id="in"></div></article>
+  </div>
+
+  <section class="log card no-print">
+    <h2>My certificates</h2>
+    <p class="hint" id="empty">Press "Save to my list" after you print one. You can then mark it redeemed when the customer uses it.</p>
+    <div class="tblwrap"><table class="tbl" id="tbl" hidden><thead><tr><th>Code</th><th>Value</th><th>To</th><th>Issued</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="actions" style="margin-top:10px"><button class="btn ghost" type="button" id="csv" hidden>Download CSV</button></div>
+  </section>
+
+  <p class="hint no-print" style="margin-top:16px">Privacy: everything you type, and your list of certificates, stays in this browser (saved locally). Nothing is sent to a server. Clearing your browser data deletes the list, so download the CSV now and then.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-gift-cert-v1";
+const COLORS=["#16181c","#b3261e","#1f6f43","#2f5bea","#9a6a00"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+function newCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const r=new Uint32Array(8);crypto.getRandomValues(r);
+  const s=[...r].map(n=>A[n%A.length]).join("");return `GC-${s.slice(0,4)}-${s.slice(4)}`;}
+const blank=()=>({biz:"",title:"Gift Certificate",value:"",to:"",from:"",msg:"",code:newCode(),exp:"",
+  terms:"Not exchangeable for cash. Present this certificate when you redeem it.",contact:"",color:COLORS[0],log:[]});
+let S;
+try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+if(!Array.isArray(S.log))S.log=[];
+const F=["biz","title","value","to","from","msg","code","exp","terms","contact"];
+F.forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+$("sw").innerHTML=COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join("");
+$("sw").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b){S.color=b.dataset.c;update();}});
+$("newcode").addEventListener("click",()=>{S.code=newCode();$("code").value=S.code;update();});
+const fmtDate=d=>{const t=new Date(d+"T00:00:00");return isNaN(t)?"":t.toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"});};
+
+let saveTimer;
+function update(){
+  $("cert").style.setProperty("--cc",S.color);
+  [...$("sw").children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.c===S.color)));
+  const tf=[S.to&&`To: ${esc(S.to)}`,S.from&&`From: ${esc(S.from)}`].filter(Boolean).join(" &nbsp;·&nbsp; ");
+  $("in").innerHTML=`${S.biz?`<div class="biz">${esc(S.biz)}</div>`:""}
+    <h3>${esc(S.title)||"Gift Certificate"}</h3>
+    <div class="val">${esc(S.value)||'<span style="color:#9aa0a8">Value or service</span>'}</div>
+    ${tf?`<div class="msg">${tf}</div>`:""}
+    ${S.msg?`<div class="msg">${esc(S.msg)}</div>`:""}
+    <div class="meta"><span>Code <b>${esc(S.code)}</b></span><span>${S.exp?`Valid until <b>${esc(fmtDate(S.exp))}</b>`:""}</span></div>
+    ${S.terms||S.contact?`<div class="terms">${esc([S.terms,S.contact].filter(Boolean).join(" · "))}</div>`:""}`;
+  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
+}
+function save(){clearTimeout(saveTimer);try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+addEventListener("pagehide",save);
+
+function renderLog(){
+  $("tbl").hidden=!S.log.length;$("csv").hidden=!S.log.length;$("empty").hidden=!!S.log.length;
+  $("rows").innerHTML=S.log.map((r,i)=>`<tr class="${r.redeemed?"done":""}"><td class="c">${esc(r.code)}</td><td>${esc(r.value)}</td><td>${esc(r.to)}</td><td>${esc(r.issued)}</td>
+    <td><button type="button" data-r="${i}">${r.redeemed?"Undo":"Redeemed"}</button> <button type="button" data-x="${i}" aria-label="Remove">×</button></td></tr>`).join("");
+}
+$("rows").addEventListener("click",e=>{const r=e.target.closest("[data-r]"),x=e.target.closest("[data-x]");
+  if(r){const it=S.log[+r.dataset.r];it.redeemed=it.redeemed?"":today();}
+  else if(x){if(!confirm("Remove this certificate from your list?"))return;S.log.splice(+x.dataset.x,1);}
+  else return;renderLog();save();});
+$("issue").addEventListener("click",()=>{
+  if(!S.value.trim()){$("saved").textContent="Add a value or service first.";$("value").focus();return;}
+  if(S.log.some(r=>r.code===S.code)){$("saved").textContent="This code is already in your list. Press New for the next certificate.";return;}
+  S.log.unshift({code:S.code,value:S.value,to:S.to,from:S.from,issued:today(),exp:S.exp,redeemed:""});
+  S.code=newCode();$("code").value=S.code;S.to="";S.from="";$("to").value="";$("from").value="";
+  renderLog();update();save();$("saved").textContent="Saved to your list. A new code is ready for the next one.";});
+$("csv").addEventListener("click",()=>{
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const lines=[["code","value","to","from","issued","valid_until","redeemed"].join(","),...S.log.map(r=>[r.code,r.value,r.to,r.from,r.issued,r.exp,r.redeemed].map(q).join(","))];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv"}));a.download="gift-certificates.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+$("print").addEventListener("click",()=>{const t=document.title;document.title=("gift-certificate-"+S.code).replace(/[^\w.-]+/g,"_");window.print();document.title=t;});
+renderLog();update();
+</script>
+</body>
+</html>

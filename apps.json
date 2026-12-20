@@ -38,5 +38,13 @@
     "path": "apps/005-holiday-hours/",
     "launched": "2026-12-20",
     "status": "live"
+  },
+  {
+    "id": "006-gift-certificate",
+    "name": "Gift Certificate Maker",
+    "tagline": "Make a printable gift certificate with its own code, and track which ones were redeemed.",
+    "path": "apps/006-gift-certificate/",
+    "launched": "2026-12-21",
+    "status": "live"
   }
 ]
