@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Year-End Inventory Count Sheet — stock-take value calculator for small shops</title>
+<meta name="description" content="Count your stock at year end on your phone: item, quantity, unit cost. See the total inventory value, print the count sheet or download a CSV for your accountant. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
+.add button{height:38px}
+.hint,.saved{font-size:12px;color:var(--muted);margin:0}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.totals div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.totals span{display:block;font-size:12px;color:var(--muted)}
+.totals b{font-size:20px;font-family:var(--f-mono);word-break:break-all}
+.tblwrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl th.n,.tbl td.n{text-align:right}
+.tbl td input{padding:5px 6px}
+.tbl td.n input{text-align:right;max-width:90px;margin-left:auto;display:block}
+.tbl td.v{font-family:var(--f-mono);white-space:nowrap}
+.tbl button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
+.printhead{display:none}
+@media (max-width:640px){
+  .meta{grid-template-columns:minmax(0,1fr)}
+  .add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .add label:first-child{grid-column:1/-1}
+  .add button{grid-column:1/-1}
+  .totals b{font-size:16px}
+}
+@media print{
+  @page{margin:12mm}
+  .printhead{display:block}
+  .printhead h2{margin:0 0 4px;font-size:18px}
+  .printhead p{margin:0 0 10px;font-size:12px}
+  .tbl td input{border:0;padding:0;background:none}
+  .tbl th:last-child,.tbl td:last-child{display:none}
+  .totals div{border-color:#ccc}
+  body{color:#000}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Year-End Inventory Count Sheet</h1><p>Count your stock, see what it is worth, and hand your accountant a clean list. No sign-up.</p></div>
+    <div class="actions">
+      <button class="btn" id="print" type="button">Print / Save PDF</button>
+      <button class="btn ghost" id="csv" type="button">Download CSV</button>
+    </div>
+  </div>
+
+  <div class="printhead" id="ph"></div>
+
+  <section class="card no-print">
+    <div class="meta">
+      <label>Business<input id="biz" placeholder="Corner Bookshop"></label>
+      <label>Count date<input id="date" type="date"></label>
+      <label>Currency symbol<input id="cur" maxlength="4"></label>
+    </div>
+    <form class="add" id="addf" autocomplete="off">
+      <label>Item<input id="iname" placeholder="Blue mug, 12oz"></label>
+      <label>Qty counted<input id="iqty" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
+      <label>Unit cost<input id="icost" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00"></label>
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <p class="saved" id="msg" aria-live="polite" style="margin-top:8px"></p>
+  </section>
+
+  <div class="totals">
+    <div><span>Items</span><b id="tItems">0</b></div>
+    <div><span>Units</span><b id="tUnits">0</b></div>
+    <div><span>Total value at cost</span><b id="tValue">0.00</b></div>
+  </div>
+
+  <section class="card">
+    <p class="hint no-print" id="empty">Add each item as you count it. Edit any number in the list. Use what you paid (unit cost), not the selling price.</p>
+    <div class="tblwrap"><table class="tbl" id="tbl" hidden>
+      <thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Unit cost</th><th class="n">Value</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="actions no-print" style="margin-top:10px"><button class="btn ghost" type="button" id="clear" hidden>Start a new count</button></div>
+  </section>
+
+  <p class="hint no-print" style="margin-top:16px">This is a counting aid, not tax advice. How you value inventory (cost, lower of cost or market, etc.) depends on your country and your accountant.</p>
+  <p class="hint no-print" style="margin-top:8px">Privacy: everything you type stays in this browser (saved locally). Nothing is sent to a server. Clearing your browser data deletes the list, so download the CSV when you finish.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-inventory-count-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0;};
+const blank=()=>({biz:"",date:today(),cur:"$",items:[]});
+let S;
+try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+if(!Array.isArray(S.items))S.items=[];
+
+const money=n=>S.cur+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const qtyFmt=n=>n.toLocaleString(undefined,{maximumFractionDigits:3});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+
+["biz","date","cur"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;totals();save();});});
+
+function render(){
+  $("tbl").hidden=!S.items.length;$("clear").hidden=!S.items.length;$("empty").hidden=!!S.items.length;
+  $("rows").innerHTML=S.items.map((r,i)=>`<tr>
+    <td><input data-i="${i}" data-k="name" value="${esc(r.name)}" aria-label="Item name"></td>
+    <td class="n"><input data-i="${i}" data-k="qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.qty)}" aria-label="Quantity"></td>
+    <td class="n"><input data-i="${i}" data-k="cost" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.cost)}" aria-label="Unit cost"></td>
+    <td class="n v" id="v${i}"></td>
+    <td><button type="button" data-x="${i}" aria-label="Remove item">×</button></td></tr>`).join("");
+  totals();
+}
+function totals(){
+  let units=0,value=0;
+  S.items.forEach((r,i)=>{const v=num(r.qty)*num(r.cost);units+=num(r.qty);value+=v;const c=$("v"+i);if(c)c.textContent=money(v);});
+  $("tItems").textContent=S.items.length;$("tUnits").textContent=qtyFmt(units);$("tValue").textContent=money(value);
+  $("ph").innerHTML=`<h2>Inventory count${S.biz?" — "+esc(S.biz):""}</h2><p>Count date: ${esc(S.date)}</p>`;
+}
+$("rows").addEventListener("input",e=>{const t=e.target;if(t.dataset.i==null)return;S.items[+t.dataset.i][t.dataset.k]=t.value;totals();save();});
+$("rows").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;
+  if(!confirm("Remove this item?"))return;S.items.splice(+x.dataset.x,1);render();save();});
+$("addf").addEventListener("submit",e=>{e.preventDefault();
+  const name=$("iname").value.trim();
+  if(!name){$("msg").textContent="Type the item name first.";$("iname").focus();return;}
+  S.items.push({name,qty:$("iqty").value,cost:$("icost").value});
+  $("iname").value="";$("iqty").value="";$("icost").value="";$("msg").textContent=`Added "${name}".`;
+  render();save();$("iname").focus();});
+$("clear").addEventListener("click",()=>{if(!confirm("Start a new count? This clears the list. Download the CSV first if you need it."))return;
+  S.items=[];S.date=today();$("date").value=S.date;render();save();$("msg").textContent="List cleared.";});
+$("csv").addEventListener("click",()=>{
+  if(!S.items.length){$("msg").textContent="Add at least one item first.";return;}
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const lines=[["item","qty","unit_cost","value"].join(","),
+    ...S.items.map(r=>[r.name,num(r.qty),num(r.cost),(num(r.qty)*num(r.cost)).toFixed(2)].map(q).join(",")),
+    ["TOTAL","","",S.items.reduce((s,r)=>s+num(r.qty)*num(r.cost),0).toFixed(2)].map(q).join(",")];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv"}));
+  a.download=`inventory-count-${S.date||today()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+$("print").addEventListener("click",()=>window.print());
+render();
+</script>
+</body>
+</html>

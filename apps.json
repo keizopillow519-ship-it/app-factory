@@ -46,5 +46,13 @@
     "path": "apps/006-gift-certificate/",
     "launched": "2026-12-21",
     "status": "live"
+  },
+  {
+    "id": "007-inventory-count",
+    "name": "Year-End Inventory Count Sheet",
+    "tagline": "Count your stock on your phone, see its total value at cost, and export a CSV for your accountant.",
+    "path": "apps/007-inventory-count/",
+    "launched": "2026-12-22",
+    "status": "live"
   }
 ]

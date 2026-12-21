@@ -16,6 +16,7 @@ One small, useful web app every day. English, worldwide, free to try.
 | 004 | [Gift Exchange Name Drawer](apps/004-gift-exchange/) | 2026-12-19 |
 | 005 | [Holiday Hours Sign Maker](apps/005-holiday-hours/) | 2026-12-20 |
 | 006 | [Gift Certificate Maker](apps/006-gift-certificate/) | 2026-12-21 |
+| 007 | [Year-End Inventory Count Sheet](apps/007-inventory-count/) | 2026-12-22 |
 
 ## Publishing
 Static files only. Served with GitHub Pages from `main` (root).
