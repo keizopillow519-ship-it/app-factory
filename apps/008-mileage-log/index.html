@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Business Mileage Log — free trip log and mileage total for the self-employed</title>
+<meta name="description" content="Log business trips on your phone: date, purpose, miles or km. See your year's total distance and an estimate at the rate you enter. Print it or download a CSV for your accountant. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+[hidden]{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr) auto auto;gap:8px;align-items:end;margin-top:12px}
+.add button{height:38px}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;height:38px;white-space:nowrap}
+.chk input{width:auto;margin:0}
+.hint,.saved{font-size:12px;color:var(--muted);margin:0}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.totals div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.totals span{display:block;font-size:12px;color:var(--muted)}
+.totals b{font-size:20px;font-family:var(--f-mono);word-break:break-all}
+.tblwrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl th.n,.tbl td.n{text-align:right}
+.tbl td input{padding:5px 6px}
+.tbl td input[type=date]{max-width:140px}
+.tbl td.n input{text-align:right;max-width:80px;margin-left:auto;display:block}
+.tbl button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
+.printhead{display:none}
+@media (max-width:640px){
+  .meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .add label.purpose{grid-column:1/-1;order:-1}
+  .add button{grid-column:1/-1}
+  .totals b{font-size:16px}
+}
+@media print{
+  @page{margin:12mm}
+  .printhead{display:block}
+  .printhead h2{margin:0 0 4px;font-size:18px}
+  .printhead p{margin:0 0 10px;font-size:12px}
+  .tbl td input{border:0;padding:0;background:none}
+  .tbl th:last-child,.tbl td:last-child{display:none}
+  .totals div{border-color:#ccc}
+  body{color:#000}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Business Mileage Log</h1><p>Log each work trip, see your total for the year, and hand your accountant a clean list. No sign-up.</p></div>
+    <div class="actions">
+      <button class="btn" id="print" type="button">Print / Save PDF</button>
+      <button class="btn ghost" id="csv" type="button">Download CSV</button>
+    </div>
+  </div>
+
+  <div class="printhead" id="ph"></div>
+
+  <section class="card no-print">
+    <div class="meta">
+      <label>Your name / business<input id="biz" placeholder="Sam Lee Plumbing"></label>
+      <label>Vehicle<input id="car" placeholder="2019 white van"></label>
+      <label>Unit<select id="unit"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
+      <label>Rate per unit (optional)<input id="rate" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 0.70"></label>
+    </div>
+    <form class="add" id="addf" autocomplete="off">
+      <label>Date<input id="idate" type="date"></label>
+      <label class="purpose">Purpose / where<input id="ipur" placeholder="Client visit — 12 Oak St"></label>
+      <label>Distance<input id="idist" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
+      <label class="chk"><input id="iround" type="checkbox"> Round trip ×2</label>
+      <button class="btn" type="submit">Add trip</button>
+    </form>
+    <p class="saved" id="msg" aria-live="polite" style="margin-top:8px"></p>
+  </section>
+
+  <div class="totals">
+    <div><span>Trips</span><b id="tTrips">0</b></div>
+    <div><span>Total distance</span><b id="tDist">0</b></div>
+    <div><span>At your rate</span><b id="tAmt">—</b></div>
+  </div>
+
+  <section class="card">
+    <p class="hint no-print" id="empty">Add a trip each time you drive for work: the date, why you went, and how far. Edit anything in the list later.</p>
+    <div class="tblwrap"><table class="tbl" id="tbl" hidden>
+      <thead><tr><th>Date</th><th>Purpose / where</th><th class="n" id="hUnit">Miles</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="actions no-print" style="margin-top:10px"><button class="btn ghost" type="button" id="clear" hidden>Start a new log</button></div>
+  </section>
+
+  <p class="hint no-print" style="margin-top:16px">This is a record-keeping aid, not tax advice. Which trips count and what rate applies depend on your country and tax year — check your tax authority's current published rate or ask your accountant. The app has no built-in rate.</p>
+  <p class="hint no-print" style="margin-top:8px">Privacy: everything you type stays in this browser (saved locally). Nothing is sent to a server. Clearing your browser data deletes the log, so download the CSV regularly.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-mileage-log-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0;};
+const blank=()=>({biz:"",car:"",unit:"mi",rate:"",trips:[]});
+let S;
+try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+if(!Array.isArray(S.trips))S.trips=[];
+
+const dist=n=>n.toLocaleString(undefined,{maximumFractionDigits:1});
+const unitName=()=>S.unit==="km"?"km":"mi";
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+
+["biz","car","unit","rate"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;totals();save();});});
+$("idate").value=today();
+
+function render(){
+  const has=!!S.trips.length;
+  $("tbl").hidden=!has;$("clear").hidden=!has;$("empty").hidden=has;
+  $("rows").innerHTML=S.trips.map((r,i)=>`<tr>
+    <td><input data-i="${i}" data-k="date" type="date" value="${esc(r.date)}" aria-label="Date"></td>
+    <td><input data-i="${i}" data-k="purpose" value="${esc(r.purpose)}" aria-label="Purpose"></td>
+    <td class="n"><input data-i="${i}" data-k="dist" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.dist)}" aria-label="Distance"></td>
+    <td><button type="button" data-x="${i}" aria-label="Remove trip">×</button></td></tr>`).join("");
+  totals();
+}
+function totals(){
+  const total=S.trips.reduce((s,r)=>s+num(r.dist),0),rate=num(S.rate);
+  $("tTrips").textContent=S.trips.length;
+  $("tDist").textContent=`${dist(total)} ${unitName()}`;
+  $("tAmt").textContent=rate?(total*rate).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
+  $("hUnit").textContent=S.unit==="km"?"Km":"Miles";
+  const ds=S.trips.map(r=>r.date).filter(Boolean).sort();
+  $("ph").innerHTML=`<h2>Business mileage log${S.biz?" — "+esc(S.biz):""}</h2><p>${S.car?"Vehicle: "+esc(S.car)+" · ":""}${ds.length?esc(ds[0])+" to "+esc(ds[ds.length-1]):""}${rate?" · Rate used: "+esc(S.rate)+" per "+unitName():""}</p>`;
+}
+$("rows").addEventListener("input",e=>{const t=e.target;if(t.dataset.i==null)return;S.trips[+t.dataset.i][t.dataset.k]=t.value;totals();save();});
+$("rows").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;
+  if(!confirm("Remove this trip?"))return;S.trips.splice(+x.dataset.x,1);render();save();});
+$("addf").addEventListener("submit",e=>{e.preventDefault();
+  const purpose=$("ipur").value.trim(),d=num($("idist").value);
+  if(!purpose){$("msg").textContent="Type the purpose of the trip first.";$("ipur").focus();return;}
+  if(!d){$("msg").textContent="Enter the distance.";$("idist").focus();return;}
+  const total=$("iround").checked?d*2:d;
+  S.trips.push({date:$("idate").value||today(),purpose,dist:String(Math.round(total*10)/10)});
+  S.trips.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  $("ipur").value="";$("idist").value="";$("iround").checked=false;
+  $("msg").textContent=`Added trip: ${dist(total)} ${unitName()}.`;
+  render();save();$("ipur").focus();});
+$("clear").addEventListener("click",()=>{if(!confirm("Start a new log? This clears all trips. Download the CSV first if you need it."))return;
+  S.trips=[];render();save();$("msg").textContent="Log cleared.";});
+$("csv").addEventListener("click",()=>{
+  if(!S.trips.length){$("msg").textContent="Add at least one trip first.";return;}
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`,u=unitName(),rate=num(S.rate);
+  const total=S.trips.reduce((s,r)=>s+num(r.dist),0);
+  const lines=[["date","purpose",u].map(q).join(","),
+    ...S.trips.map(r=>[r.date,r.purpose,num(r.dist)].map(q).join(",")),
+    ["TOTAL","",Math.round(total*10)/10].map(q).join(",")];
+  if(rate)lines.push(["AT RATE "+rate+" per "+u,"",(total*rate).toFixed(2)].map(q).join(","));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv"}));
+  a.download=`mileage-log-${today()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+$("print").addEventListener("click",()=>window.print());
+render();
+</script>
+</body>
+</html>

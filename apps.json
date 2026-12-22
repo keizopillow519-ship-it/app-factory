@@ -54,5 +54,13 @@
     "path": "apps/007-inventory-count/",
     "launched": "2026-12-22",
     "status": "live"
+  },
+  {
+    "id": "008-mileage-log",
+    "name": "Business Mileage Log",
+    "tagline": "Log work trips on your phone, see your year's total miles or km, and export a CSV for tax time.",
+    "path": "apps/008-mileage-log/",
+    "launched": "2026-12-23",
+    "status": "live"
   }
 ]
