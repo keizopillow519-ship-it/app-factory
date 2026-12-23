@@ -62,5 +62,13 @@
     "path": "apps/008-mileage-log/",
     "launched": "2026-12-23",
     "status": "live"
+  },
+  {
+    "id": "009-tip-pool",
+    "name": "Tip Pool Splitter",
+    "tagline": "Split pooled tips between your staff by hours, equally, or by hours × points. Shares add up to the cent.",
+    "path": "apps/009-tip-pool/",
+    "launched": "2026-12-24",
+    "status": "live"
   }
 ]

@@ -18,6 +18,7 @@ One small, useful web app every day. English, worldwide, free to try.
 | 006 | [Gift Certificate Maker](apps/006-gift-certificate/) | 2026-12-21 |
 | 007 | [Year-End Inventory Count Sheet](apps/007-inventory-count/) | 2026-12-22 |
 | 008 | [Business Mileage Log](apps/008-mileage-log/) | 2026-12-23 |
+| 009 | [Tip Pool Splitter](apps/009-tip-pool/) | 2026-12-24 |
 
 ## Publishing
 Static files only. Served with GitHub Pages from `main` (root).

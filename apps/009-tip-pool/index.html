@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tip Pool Splitter — split shared tips by hours worked, free</title>
+<meta name="description" content="Split a tip jar or pooled card tips between your staff by hours worked, equally, or by hours × points. Shares add up to the cent. Copy the result or print it. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+[hidden]{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.hint,.saved{font-size:12px;color:var(--muted);margin:0}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.totals div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.totals span{display:block;font-size:12px;color:var(--muted)}
+.totals b{font-size:20px;font-family:var(--f-mono);word-break:break-all}
+.tblwrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl th.n,.tbl td.n{text-align:right}
+.tbl td input{padding:5px 6px}
+.tbl td.n input{text-align:right;max-width:72px;margin-left:auto;display:block}
+.tbl td.share{font-family:var(--f-mono);font-weight:600;white-space:nowrap}
+.tbl button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
+.printhead{display:none}
+@media (max-width:640px){
+  .meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .totals b{font-size:16px}
+  .tbl{font-size:13px}
+  .tbl td.n input{max-width:56px}
+}
+@media print{
+  @page{margin:12mm}
+  .printhead{display:block}
+  .printhead h2{margin:0 0 4px;font-size:18px}
+  .printhead p{margin:0 0 10px;font-size:12px}
+  .tbl td input{border:0;padding:0;background:none}
+  .tbl th:last-child,.tbl td:last-child{display:none}
+  body{color:#000}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Tip Pool Splitter</h1><p>Split the tip jar or pooled card tips between your team — by hours, equally, or by hours × points. Shares add up to the cent.</p></div>
+    <div class="actions">
+      <button class="btn" id="copy" type="button">Copy result</button>
+      <button class="btn ghost" id="print" type="button">Print</button>
+    </div>
+  </div>
+
+  <div class="printhead" id="ph"></div>
+
+  <section class="card no-print">
+    <div class="meta">
+      <label>Shift / period<input id="label" placeholder="Fri 24 Dec, evening"></label>
+      <label>Total tips<input id="total" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 486.50"></label>
+      <label>Currency symbol<input id="cur" maxlength="4" placeholder="$"></label>
+      <label>Split by<select id="method">
+        <option value="hours">Hours worked</option>
+        <option value="equal">Equal shares</option>
+        <option value="points">Hours × points</option>
+      </select></label>
+    </div>
+    <p class="hint" id="mhint" style="margin-top:8px"></p>
+  </section>
+
+  <div class="totals">
+    <div><span>People</span><b id="tPeople">0</b></div>
+    <div><span id="tBasisL">Total hours</span><b id="tBasis">0</b></div>
+    <div><span>Per hour</span><b id="tRate">—</b></div>
+  </div>
+
+  <section class="card">
+    <div class="tblwrap"><table class="tbl" id="tbl">
+      <thead><tr><th>Name</th><th class="n col-h">Hours</th><th class="n col-p">Points</th><th class="n">Share</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="actions no-print" style="margin-top:10px">
+      <button class="btn ghost" type="button" id="add">+ Add person</button>
+      <button class="btn ghost" type="button" id="clear">Clear hours & total</button>
+    </div>
+    <p class="saved no-print" id="msg" aria-live="polite" style="margin-top:8px"></p>
+  </section>
+
+  <p class="hint no-print" style="margin-top:16px">Rounding: shares are rounded to the cent, and any leftover cents go to the people with the largest remainders, so the shares always add up to the total.</p>
+  <p class="hint no-print" style="margin-top:8px">Who may join a tip pool (for example managers or owners) and how tips are taxed depends on where you are. Check your local rules — this is a calculator, not legal or tax advice.</p>
+  <p class="hint no-print" style="margin-top:8px">Privacy: names and numbers stay in this browser (saved locally so your team list is there next shift). Nothing is sent to a server.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-tip-pool-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0;};
+const blank=()=>({label:"",total:"",cur:"$",method:"hours",staff:[{name:"",hours:"",points:"1"},{name:"",hours:"",points:"1"},{name:"",hours:"",points:"1"}]});
+let S;
+try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+if(!Array.isArray(S.staff))S.staff=blank().staff;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+const money=c=>`${S.cur||""}${(c/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+const hrs=n=>n.toLocaleString(undefined,{maximumFractionDigits:2});
+const HINTS={hours:"Each person gets tips in proportion to the hours they worked.",
+  equal:"Everyone on the list gets the same share, whatever their hours.",
+  points:"Each person's weight is hours × points (e.g. server 1, busser 0.5). Agree the points with your team first."};
+
+function weight(p){
+  if(S.method==="equal")return p.name.trim()||num(p.hours)?1:0;
+  const h=num(p.hours);
+  return S.method==="points"?h*num(p.points):h;
+}
+// Largest-remainder rounding so shares sum exactly to the total in cents.
+function split(){
+  const cents=Math.round(num(S.total)*100),w=S.staff.map(weight),sum=w.reduce((a,b)=>a+b,0);
+  if(!cents||!sum)return{shares:w.map(()=>null),sum,cents};
+  const raw=w.map(x=>cents*x/sum),base=raw.map(Math.floor);
+  let left=cents-base.reduce((a,b)=>a+b,0);
+  raw.map((r,i)=>[r-base[i],i]).filter(([,i])=>w[i]>0).sort((a,b)=>b[0]-a[0]||a[1]-b[1]).forEach(([,i])=>{if(left>0){base[i]++;left--;}});
+  return{shares:base.map((c,i)=>w[i]>0?c:null),sum,cents};
+}
+
+["label","total","cur","method"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;k==="method"?render():calc();save();});});
+
+function render(){
+  const pts=S.method==="points",hoursCol=S.method!=="equal";
+  document.querySelectorAll(".col-p").forEach(e=>e.hidden=!pts);
+  document.querySelectorAll(".col-h").forEach(e=>e.hidden=!hoursCol);
+  $("mhint").textContent=HINTS[S.method]||"";
+  $("rows").innerHTML=S.staff.map((p,i)=>`<tr>
+    <td><input data-i="${i}" data-k="name" value="${esc(p.name)}" placeholder="Name" aria-label="Name"></td>
+    <td class="n col-h"${hoursCol?"":" hidden"}><input data-i="${i}" data-k="hours" type="number" inputmode="decimal" min="0" step="any" value="${esc(p.hours)}" placeholder="0" aria-label="Hours"></td>
+    <td class="n col-p"${pts?"":" hidden"}><input data-i="${i}" data-k="points" type="number" inputmode="decimal" min="0" step="any" value="${esc(p.points)}" aria-label="Points"></td>
+    <td class="n share" id="s${i}">—</td>
+    <td><button type="button" data-x="${i}" aria-label="Remove person">×</button></td></tr>`).join("");
+  calc();
+}
+function calc(){
+  const {shares,sum,cents}=split();
+  shares.forEach((c,i)=>{const el=$("s"+i);if(el)el.textContent=c==null?"—":money(c);});
+  $("tPeople").textContent=S.staff.filter(p=>weight(p)>0).length;
+  const eq=S.method==="equal";
+  $("tBasisL").textContent=eq?"Shares":S.method==="points"?"Total hours × points":"Total hours";
+  $("tBasis").textContent=hrs(sum);
+  $("tRate").previousElementSibling.textContent=eq?"Per person":S.method==="points"?"Per point-hour":"Per hour";
+  $("tRate").textContent=cents&&sum?money(Math.round(cents/sum)):"—";
+  $("ph").innerHTML=`<h2>Tip split${S.label?" — "+esc(S.label):""}</h2><p>Total ${cents?esc(money(cents)):"—"} · split by ${esc($("method").selectedOptions[0].text.toLowerCase())}</p>`;
+}
+$("rows").addEventListener("input",e=>{const t=e.target;if(t.dataset.i==null)return;S.staff[+t.dataset.i][t.dataset.k]=t.value;calc();save();});
+$("rows").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;
+  S.staff.splice(+x.dataset.x,1);if(!S.staff.length)S.staff.push({name:"",hours:"",points:"1"});render();save();});
+$("add").addEventListener("click",()=>{S.staff.push({name:"",hours:"",points:"1"});render();save();
+  const ins=$("rows").querySelectorAll('input[data-k="name"]');ins[ins.length-1].focus();});
+$("clear").addEventListener("click",()=>{if(!confirm("Clear the total and everyone's hours? Names and points are kept."))return;
+  S.total="";$("total").value="";S.staff.forEach(p=>p.hours="");render();save();$("msg").textContent="Ready for the next shift.";});
+$("copy").addEventListener("click",async()=>{
+  const {shares,cents}=split();
+  if(!cents||shares.every(c=>c==null)){$("msg").textContent="Enter the total tips and at least one person first.";return;}
+  const lines=[`Tip split${S.label?" — "+S.label:""}`,`Total: ${money(cents)} (by ${$("method").selectedOptions[0].text.toLowerCase()})`,""];
+  S.staff.forEach((p,i)=>{if(shares[i]==null)return;
+    const extra=S.method==="equal"?"":S.method==="points"?` (${hrs(num(p.hours))} h × ${hrs(num(p.points))})`:` (${hrs(num(p.hours))} h)`;
+    lines.push(`${p.name.trim()||"Person "+(i+1)}${extra}: ${money(shares[i])}`);});
+  const text=lines.join("\n");
+  try{await navigator.clipboard.writeText(text);$("msg").textContent="Copied. Paste it into your team chat.";}
+  catch{prompt("Copy this:",text);}
+});
+$("print").addEventListener("click",()=>window.print());
+render();
+</script>
+</body>
+</html>
