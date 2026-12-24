@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Weekly Staff Schedule Maker — shift rota with hour totals, free</title>
+<meta name="description" content="Make a weekly staff schedule (rota) for your shop, café or team. Type shifts like 9-5, see each person's weekly hours and each day's cover, then print it or copy it to the team chat. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+[hidden]{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.hint,.saved{font-size:12px;color:var(--muted);margin:0}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.totals div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.totals span{display:block;font-size:12px;color:var(--muted)}
+.totals b{font-size:20px;font-family:var(--f-mono)}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:860px}
+.tbl th,.tbl td{text-align:left;padding:5px 3px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl th{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+.tbl td input{padding:5px 6px}
+.tbl td.c input{text-align:center;min-width:92px}
+.tbl td.name input{min-width:96px}
+.tbl td input.bad{border-color:var(--warn);color:var(--warn)}
+.tbl .h{font-family:var(--f-mono);font-weight:600;text-align:right;white-space:nowrap}
+.tbl tfoot td{font-size:12px;white-space:nowrap;color:var(--muted);text-align:center;font-family:var(--f-mono)}
+.tbl button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
+.printhead{display:none}
+@media (max-width:640px){
+  .meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .totals b{font-size:16px}
+}
+@media print{
+  @page{size:landscape;margin:10mm}
+  .printhead{display:block}
+  .printhead h2{margin:0 0 4px;font-size:18px}
+  .printhead p{margin:0 0 10px;font-size:12px}
+  .tbl{min-width:0}
+  .tbl td input{border:0;padding:0;background:none;text-align:center}
+  .tbl td.name input{text-align:left}
+  .tbl th:last-child,.tbl td:last-child{display:none}
+  .tblwrap{overflow:visible}
+  body{color:#000}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Weekly Staff Schedule Maker</h1><p>Type shifts like <b>9-5</b> or <b>17:00-23:30</b>. See everyone's weekly hours and each day's cover, then print it or send it to the team.</p></div>
+    <div class="actions">
+      <button class="btn" id="copy" type="button">Copy as text</button>
+      <button class="btn ghost" id="print" type="button">Print</button>
+    </div>
+  </div>
+
+  <div class="printhead" id="ph"></div>
+
+  <section class="card no-print">
+    <div class="meta">
+      <label>Business / team<input id="biz" placeholder="Corner Café"></label>
+      <label>Week starting<input id="start" type="date"></label>
+      <label>Unpaid break per shift (min)<input id="brk" type="number" inputmode="numeric" min="0" step="5" placeholder="0"></label>
+      <label>Break only if shift is over (h)<input id="brkMin" type="number" inputmode="decimal" min="0" step="0.5" placeholder="6"></label>
+    </div>
+    <p class="hint" style="margin-top:8px">Shift formats: <code>9-5</code>, <code>9:30-14</code>, <code>7a-3p</code>, <code>22:00-06:00</code> (overnight). Leave blank or type <code>off</code> for a day off. A bare <code>9-5</code> is read as 9 am to 5 pm.</p>
+  </section>
+
+  <div class="totals">
+    <div><span>People</span><b id="tPeople">0</b></div>
+    <div><span>Shifts</span><b id="tShifts">0</b></div>
+    <div><span>Total paid hours</span><b id="tHours">0</b></div>
+  </div>
+
+  <section class="card">
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr id="head"></tr></thead>
+      <tbody id="rows"></tbody>
+      <tfoot><tr id="foot"></tr></tfoot>
+    </table></div>
+    <div class="actions no-print" style="margin-top:10px">
+      <button class="btn ghost" type="button" id="add">+ Add person</button>
+      <button class="btn ghost" type="button" id="next">Next week (keep shifts)</button>
+      <button class="btn ghost" type="button" id="clear">Clear shifts</button>
+    </div>
+    <p class="saved no-print" id="msg" aria-live="polite" style="margin-top:8px"></p>
+  </section>
+
+  <p class="hint no-print" style="margin-top:16px">Hours are worked out from the shift times minus the unpaid break you set. Check overtime, minimum rest and break rules where you are — this is a planning tool, not legal advice.</p>
+  <p class="hint no-print" style="margin-top:8px">Privacy: names and shifts stay in this browser (saved locally so your schedule is there next time). Nothing is sent to a server.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-shift-schedule-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function monday(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d);}
+const row=()=>({name:"",d:["","","","","","",""]});
+const blank=()=>({biz:"",start:monday(),brk:"",brkMin:"6",staff:[row(),row(),row()]});
+let S;
+try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+if(!Array.isArray(S.staff)||!S.staff.length)S.staff=blank().staff;
+S.staff.forEach(p=>{if(!Array.isArray(p.d))p.d=row().d;while(p.d.length<7)p.d.push("");});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+
+// Parse one time like 9, 9:30, 930, 7a, 7pm, 17:00. Returns {h, ap} (h in hours, ap = "a"|"p"|null) or null.
+function tm(s){
+  const m=s.trim().toLowerCase().replace(/\s+/g,"").match(/^(\d{1,2})(?::?(\d{2}))?(a|p|am|pm)?$/);
+  if(!m)return null;let h=+m[1];const mi=m[2]?+m[2]:0;if(mi>59)return null;const ap=m[3]?m[3][0]:null;
+  if(ap){if(h<1||h>12)return null;if(h===12)h=0;if(ap==="p")h+=12;}else if(h>24)return null;
+  return{h:h+mi/60,ap};
+}
+// Parse a shift cell. Returns null (blank/off), {err:true}, or {len} in hours (before break).
+function shift(v){
+  const s=String(v||"").trim();if(!s||/^(off|-|x|—)$/i.test(s))return null;
+  const parts=s.split(/\s*(?:-|–|—|to)\s*/i);if(parts.length!==2)return{err:true};
+  const a=tm(parts[0]),b=tm(parts[1]);if(!a||!b)return{err:true};
+  let st=a.h,en=b.h;
+  if(!a.ap&&!b.ap&&st<=12&&en<=12&&en<=st)en+=12;   // 9-5 → 9 am to 5 pm
+  if(en<=st)en+=24;                                   // overnight
+  const len=en-st;return len>0&&len<=24?{len}:{err:true};
+}
+function paid(v){
+  const r=shift(v);if(!r||r.err)return r;
+  const br=Math.max(0,parseFloat(S.brk)||0)/60,min=parseFloat(S.brkMin);
+  const apply=br&&(!isFinite(min)||r.len>min);
+  return{len:Math.max(0,r.len-(apply?br:0))};
+}
+const hrs=n=>n.toLocaleString(undefined,{maximumFractionDigits:2});
+function days(){
+  const base=S.start?new Date(S.start+"T00:00:00"):null;
+  return [0,1,2,3,4,5,6].map(i=>{
+    if(!base||isNaN(base))return{short:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i],date:""};
+    const d=new Date(base);d.setDate(d.getDate()+i);
+    return{short:d.toLocaleDateString(undefined,{weekday:"short"}),date:d.toLocaleDateString(undefined,{month:"short",day:"numeric"})};
+  });
+}
+
+["biz","start","brk","brkMin"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;k==="start"?render():calc();save();});});
+
+function render(){
+  const D=days();
+  $("head").innerHTML=`<th>Name</th>${D.map(d=>`<th style="text-align:center">${esc(d.short)}<br><span style="font-weight:400">${esc(d.date)}</span></th>`).join("")}<th style="text-align:right">Hours</th><th></th>`;
+  $("rows").innerHTML=S.staff.map((p,i)=>`<tr>
+    <td class="name"><input data-i="${i}" data-k="name" value="${esc(p.name)}" placeholder="Name" aria-label="Name"></td>
+    ${p.d.map((v,j)=>`<td class="c"><input data-i="${i}" data-j="${j}" value="${esc(v)}" placeholder="off" aria-label="${esc(D[j].short)} shift"></td>`).join("")}
+    <td class="h" id="h${i}">0</td>
+    <td><button type="button" data-x="${i}" aria-label="Remove person">×</button></td></tr>`).join("");
+  calc();
+}
+function calc(){
+  let total=0,shifts=0;const perDay=[0,0,0,0,0,0,0],cover=[0,0,0,0,0,0,0];let bad=0;
+  S.staff.forEach((p,i)=>{
+    let h=0;p.d.forEach((v,j)=>{const r=paid(v);
+      const el=document.querySelector(`input[data-i="${i}"][data-j="${j}"]`);
+      if(el)el.classList.toggle("bad",!!(r&&r.err));
+      if(r&&r.err){bad++;return;}
+      if(r){h+=r.len;perDay[j]+=r.len;cover[j]++;shifts++;}});
+    total+=h;const el=$("h"+i);if(el)el.textContent=hrs(h);
+  });
+  $("foot").innerHTML=`<td style="text-align:left">Day total</td>${perDay.map((h,j)=>`<td>${cover[j]?`${cover[j]} on · ${hrs(h)} h`:"—"}</td>`).join("")}<td class="h">${hrs(total)}</td><td></td>`;
+  $("tPeople").textContent=S.staff.filter(p=>p.name.trim()||p.d.some(v=>paid(v))).length;
+  $("tShifts").textContent=shifts;$("tHours").textContent=hrs(total);
+  $("msg").textContent=bad?`${bad} shift${bad>1?"s":""} not understood (shown in orange). Try a format like 9-5 or 17:00-23:30.`:"";
+  const D=days();
+  $("ph").innerHTML=`<h2>${esc(S.biz||"Staff schedule")}</h2><p>Week of ${esc(D[0].date?D[0].short+" "+D[0].date+" – "+D[6].short+" "+D[6].date:"—")}${S.brk?` · ${esc(S.brk)} min unpaid break`:""}</p>`;
+}
+$("rows").addEventListener("input",e=>{const t=e.target;if(t.dataset.i==null)return;const p=S.staff[+t.dataset.i];
+  if(t.dataset.j!=null)p.d[+t.dataset.j]=t.value;else p.name=t.value;calc();save();});
+$("rows").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;
+  S.staff.splice(+x.dataset.x,1);if(!S.staff.length)S.staff.push(row());render();save();});
+$("add").addEventListener("click",()=>{S.staff.push(row());render();save();
+  const ins=$("rows").querySelectorAll('input[data-k="name"]');ins[ins.length-1].focus();});
+$("next").addEventListener("click",()=>{const d=S.start?new Date(S.start+"T00:00:00"):new Date();if(isNaN(d))return;
+  d.setDate(d.getDate()+7);S.start=iso(d);$("start").value=S.start;render();save();$("msg").textContent="Moved to next week. Shifts kept — edit what changes.";});
+$("clear").addEventListener("click",()=>{if(!confirm("Clear every shift? Names are kept."))return;
+  S.staff.forEach(p=>p.d=row().d);render();save();$("msg").textContent="Shifts cleared.";});
+$("copy").addEventListener("click",async()=>{
+  const D=days(),lines=[`${S.biz||"Staff schedule"} — week of ${D[0].date||"—"}`,""];
+  D.forEach((d,j)=>{const on=S.staff.map(p=>[p,paid(p.d[j])]).filter(([,r])=>r&&!r.err).map(([p])=>`${p.name.trim()||"?"} ${p.d[j].trim()}`);
+    lines.push(`${d.short} ${d.date}: ${on.length?on.join(", "):"—"}`);});
+  lines.push("","Hours this week:");
+  S.staff.forEach(p=>{const h=p.d.reduce((a,v)=>{const r=paid(v);return a+(r&&!r.err?r.len:0);},0);if(p.name.trim()||h)lines.push(`${p.name.trim()||"?"}: ${hrs(h)} h`);});
+  const text=lines.join("\n");
+  try{await navigator.clipboard.writeText(text);$("msg").textContent="Copied. Paste it into your team chat.";}
+  catch{prompt("Copy this:",text);}
+});
+$("print").addEventListener("click",()=>window.print());
+render();
+</script>
+</body>
+</html>
