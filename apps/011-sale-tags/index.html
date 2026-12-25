@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sale Price Tag Maker — printable "was / now" tags, free</title>
+<meta name="description" content="Type your items and regular prices, pick a % off, and print sale tags that show the was price, the now price and how much people save. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
+.form{display:grid;gap:14px}
+.form h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.warn{font-size:13px;color:var(--warn);margin:0}
+.saved{font-size:12px;color:var(--muted);margin:0}
+textarea#items{font-family:var(--f-mono);font-size:14px}
+/* tags are always light: they get printed */
+.sheet{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:10px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.tag{color:#14161a;border:2px dashed #b9bfc8;border-radius:10px;padding:12px 10px;text-align:center;display:grid;gap:2px;align-content:center;min-height:150px;break-inside:avoid;overflow:hidden;overflow-wrap:anywhere}
+.tag .hd{font-weight:800;letter-spacing:.12em;font-size:13px;color:#c8102e;text-transform:uppercase}
+.tag .off{font-weight:800;font-size:26px;line-height:1.1;color:#c8102e}
+.tag .nm{font-weight:600;font-size:15px;margin-top:4px}
+.tag .was{color:#5d6573;font-size:14px}
+.tag .was s{text-decoration-thickness:2px}
+.tag .now{font-weight:800;font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums}
+.tag .save{font-size:13px;color:#1f6f4a;font-weight:600}
+.tag .ft{font-size:11px;color:#5d6573;margin-top:4px}
+.sheet.sz-s .tag{min-height:110px;padding:8px 6px}
+.sheet.sz-s .off{font-size:20px}.sheet.sz-s .now{font-size:22px}
+.sheet.sz-l .off{font-size:36px}.sheet.sz-l .now{font-size:42px}.sheet.sz-l .tag{min-height:220px}
+.empty{grid-column:1/-1;color:#5d6573;text-align:center;padding:40px 10px}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media print{
+  @page{margin:10mm}
+  .wrap{padding:0;max-width:none}
+  .layout{display:block}
+  .sheet{border:0;padding:0;border-radius:0;gap:6mm}
+  .tag{border-color:#999}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Sale Price Tag Maker</h1><p>Type items and regular prices, pick a % off, print the tags. No sign-up. Your list stays in this browser.</p></div>
+    <div class="actions">
+      <button class="btn" id="print" type="button">Print tags</button>
+      <button class="btn ghost" id="sample" type="button">Try an example</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <form class="form card no-print" id="f" autocomplete="off" onsubmit="return false">
+      <h2>Items</h2>
+      <label>One item per line: name, regular price, optional own % off
+        <textarea id="items" rows="7" placeholder="Wool scarf, 40&#10;Gift mug, 18.50&#10;Winter coat, 120, 40"></textarea></label>
+      <p class="warn" id="warn" aria-live="polite"></p>
+      <h2>Discount</h2>
+      <div class="row">
+        <label>% off (all items)<input id="pct" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+        <label>Round sale price<select id="round">
+          <option value="none">Exact</option><option value="99">Down to .99</option><option value="95">Down to .95</option><option value="whole">Nearest whole</option>
+        </select></label>
+      </div>
+      <h2>Tag text</h2>
+      <div class="row">
+        <label>Headline<input id="head" maxlength="30"></label>
+        <label>Currency<select id="currency"></select></label>
+      </div>
+      <label>Small print (optional)<input id="foot" maxlength="60" placeholder="Ends Jan 7 · While stocks last"></label>
+      <div class="row">
+        <label>Tags per row<select id="cols"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <label>Text size<select id="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
+      </div>
+      <label><span><input type="checkbox" id="showSave" style="width:auto;vertical-align:middle"> Show "You save" line</span></label>
+      <p class="hint">Check your local rules on showing "was" prices: the regular price should be one you really charged.</p>
+      <p class="saved" id="saved" aria-live="polite"></p>
+    </form>
+
+    <section class="sheet" id="sheet" aria-label="Tag preview"></section>
+  </div>
+
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-saletags-v1";
+const CURRENCIES=["USD","EUR","GBP","JPY","CAD","AUD","INR","SGD","CHF","SEK","BRL","MXN"];
+const $=id=>document.getElementById(id);
+function guessCurrency(){try{const r=new Intl.Locale(navigator.language).maximize().region;return {US:"USD",GB:"GBP",JP:"JPY",CA:"CAD",AU:"AUD",IN:"INR",SG:"SGD",CH:"CHF",SE:"SEK",BR:"BRL",MX:"MXN"}[r]||(["DE","FR","ES","IT","NL","IE","AT","BE","FI","PT"].includes(r)?"EUR":"USD");}catch{return "USD";}}
+const blank=()=>({items:"",pct:"25",round:"none",head:"Sale",currency:guessCurrency(),foot:"",cols:"2",size:"m",showSave:true});
+const SAMPLE="Wool scarf, 40\nGift mug, 18.50\nWinter coat, 120, 40\nScented candle, 24\nLeather gloves, 35";
+let S;
+try{S={...blank(),...(JSON.parse(localStorage.getItem(KEY))||{})};}catch{S=blank();}
+
+$("currency").innerHTML=CURRENCIES.map(c=>`<option>${c}</option>`).join("");
+const fields=["items","pct","round","head","currency","foot","cols","size"];
+fields.forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+$("showSave").checked=!!S.showSave;
+$("showSave").addEventListener("change",()=>{S.showSave=$("showSave").checked;update();});
+
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function money(n){try{return new Intl.NumberFormat(undefined,{style:"currency",currency:S.currency}).format(n);}catch{return n.toFixed(2);}}
+const num=v=>{const x=parseFloat(String(v).replace(/[^\d.\-]/g,""));return isNaN(x)?NaN:x;};
+function roundPrice(p){
+  const r=Math.round(p*100)/100;
+  if(S.round==="whole")return Math.round(r);
+  if(S.round==="99"||S.round==="95"){const end=S.round==="99"?0.99:0.95;let x=Math.floor(r)+end;if(x>r+1e-9)x-=1;return x>0?Math.round(x*100)/100:r;}
+  return r;
+}
+// "name, price[, pct]" — the name may itself contain commas, so read numbers from the end
+function parse(){
+  const out=[],bad=[];
+  S.items.split("\n").forEach((line,i)=>{
+    if(!line.trim())return;
+    const parts=line.split(",").map(s=>s.trim());
+    let own=null;
+    if(parts.length>=3&&!isNaN(num(parts[parts.length-1]))&&!isNaN(num(parts[parts.length-2]))){own=num(parts.pop());}
+    const price=parts.length>=2?num(parts.pop()):NaN;
+    const name=parts.join(", ");
+    if(!name||isNaN(price)||price<=0||(own!==null&&(own<0||own>100))){bad.push(i+1);return;}
+    out.push({name,price,pct:own});
+  });
+  return {out,bad};
+}
+let saveTimer;
+function update(){
+  const {out,bad}=parse();
+  const g=num(S.pct);
+  const allPct=isNaN(g)?0:Math.min(Math.max(g,0),100);
+  $("warn").textContent=bad.length?`Couldn't read line ${bad.join(", ")} — use: name, price (e.g. Wool scarf, 40).`:"";
+  const sh=$("sheet");
+  sh.style.setProperty("--cols",S.cols||2);
+  sh.className="sheet sz-"+(S.size||"m");
+  sh.innerHTML=out.length?out.map(it=>{
+    const pct=it.pct??allPct;
+    const now=roundPrice(it.price*(1-pct/100));
+    const save=Math.round((it.price-now)*100)/100;
+    return `<div class="tag">
+      ${S.head?`<div class="hd">${esc(S.head)}</div>`:""}
+      ${pct>0?`<div class="off">${esc(+pct.toFixed(2))}% OFF</div>`:""}
+      <div class="nm">${esc(it.name)}</div>
+      ${save>0?`<div class="was">Was <s>${money(it.price)}</s></div>`:""}
+      <div class="now">${save>0?"Now ":""}${money(now)}</div>
+      ${S.showSave&&save>0?`<div class="save">You save ${money(save)}</div>`:""}
+      ${S.foot?`<div class="ft">${esc(S.foot)}</div>`:""}
+    </div>`;}).join(""):`<div class="empty">Your tags appear here. Type items on the left, or tap “Try an example”.</div>`;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));$("saved").textContent="Saved in this browser.";}catch{$("saved").textContent="";}},300);
+}
+$("sample").addEventListener("click",()=>{S.items=SAMPLE;$("items").value=SAMPLE;update();});
+$("print").addEventListener("click",()=>window.print());
+update();
+</script>
+</body>
+</html>

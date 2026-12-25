@@ -78,5 +78,13 @@
     "path": "apps/010-shift-schedule/",
     "launched": "2026-12-25",
     "status": "live"
+  },
+  {
+    "id": "011-sale-tags",
+    "name": "Sale Price Tag Maker",
+    "tagline": "Type items and regular prices, pick a % off, and print 'was / now' sale tags. Rounds to .99 if you like.",
+    "path": "apps/011-sale-tags/",
+    "launched": "2026-12-26",
+    "status": "live"
   }
 ]
