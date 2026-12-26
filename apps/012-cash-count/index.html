@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cash Drawer Count — end-of-day till over/short calculator, free</title>
+<meta name="description" content="Count the bills and coins in your cash drawer, see the total, the cash to deposit after your float, and whether the till is over or short. Free, no sign-up, works on your phone.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.den{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 14px}
+.d{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:14px}
+.d b{font-variant-numeric:tabular-nums}
+.d input{padding:6px 8px;text-align:right}
+.d span{color:var(--muted);font-size:12px;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:13px;color:var(--muted);margin:8px 0 0;text-align:right}
+.stack{display:grid;gap:16px}
+.form{display:grid;gap:12px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.res table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.res td{padding:6px 0;border-bottom:1px solid var(--line)}
+.res td:last-child{text-align:right;font-weight:600}
+.res tr.big td{font-size:18px}
+.verdict{margin-top:12px;padding:12px;border-radius:10px;font-weight:700;text-align:center;font-size:18px;border:1px solid var(--line)}
+.verdict.ok{color:var(--ok);border-color:var(--ok)}
+.verdict.over{color:var(--warn);border-color:var(--warn)}
+.verdict.short{color:#c8102e;border-color:#c8102e}
+@media (prefers-color-scheme:dark){.verdict.short{color:#ff7a8a;border-color:#ff7a8a}}
+.saved{font-size:12px;color:var(--muted);margin:0}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:520px){.den{grid-template-columns:minmax(0,1fr)}}
+@media print{.layout{display:block}.card{border:0;padding:0;margin-bottom:12px}.res{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <div><h1>Cash Drawer Count</h1><p>Count your till, see the deposit and whether you're over or short. No sign-up. Your counts stay in this browser.</p></div>
+    <div class="actions no-print">
+      <button class="btn" id="copy" type="button">Copy summary</button>
+      <button class="btn ghost" id="print" type="button">Print</button>
+      <button class="btn ghost" id="clear" type="button">New count</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card">
+      <h2>Count the drawer</h2>
+      <div class="row no-print" style="margin-bottom:12px">
+        <label>Currency<select id="cur"></select></label>
+        <label>Date / shift<input id="label" maxlength="40" placeholder="Fri Dec 27, close"></label>
+      </div>
+      <p class="hint" style="margin-bottom:8px">Type how many of each you have (not the value).</p>
+      <div class="den" id="den"></div>
+      <p class="sub" id="sumBills"></p>
+    </section>
+
+    <div class="stack">
+      <section class="card form">
+        <h2>From your register</h2>
+        <div class="row">
+          <label>Starting float<input id="float" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Cash sales<input id="sales" type="number" min="0" step="any" inputmode="decimal"></label>
+        </div>
+        <div class="row">
+          <label>Cash refunds / paid-outs<input id="out" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Float to leave in drawer<input id="keep" type="number" min="0" step="any" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Cash sales = cash payments your till or POS report shows for this shift. Leave "float to leave" empty to keep the same as the starting float.</p>
+      </section>
+
+      <section class="card res" aria-live="polite">
+        <h2>Result</h2>
+        <table>
+          <tr class="big"><td>Cash counted</td><td id="rCount"></td></tr>
+          <tr><td>Expected in drawer</td><td id="rExp"></td></tr>
+          <tr><td>Cash to deposit</td><td id="rDep"></td></tr>
+          <tr><td>Left in drawer</td><td id="rKeep"></td></tr>
+        </table>
+        <div class="verdict" id="verdict"></div>
+        <p class="saved" id="saved" style="margin-top:8px"></p>
+      </section>
+    </div>
+  </div>
+
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a><span>Privacy: nothing you type is sent anywhere; it's saved only in this browser.</span></footer>
+</main>
+
+<script>
+const KEY="af-cashcount-v1";
+// denominations in cents
+const SETS={
+  USD:{n:"US dollar",d:[10000,5000,2000,1000,500,200,100,50,25,10,5,1]},
+  CAD:{n:"Canadian dollar",d:[10000,5000,2000,1000,500,200,100,25,10,5]},
+  EUR:{n:"Euro",d:[50000,20000,10000,5000,2000,1000,500,200,100,50,20,10,5,2,1]},
+  GBP:{n:"Pound sterling",d:[5000,2000,1000,500,200,100,50,20,10,5,2,1]},
+  AUD:{n:"Australian dollar",d:[10000,5000,2000,1000,500,200,100,50,20,10,5]},
+  NZD:{n:"New Zealand dollar",d:[10000,5000,2000,1000,500,200,100,50,20,10]}
+};
+const $=id=>document.getElementById(id);
+function guessCur(){try{const r=new Intl.Locale(navigator.language).maximize().region;return {US:"USD",CA:"CAD",GB:"GBP",AU:"AUD",NZ:"NZD"}[r]||(["DE","FR","ES","IT","NL","IE","AT","BE","FI","PT"].includes(r)?"EUR":"USD");}catch{return "USD";}}
+const blank=cur=>({cur:cur||guessCur(),label:"",counts:{},float:"",sales:"",out:"",keep:""});
+let S;
+try{S={...blank(),...(JSON.parse(localStorage.getItem(KEY))||{})};}catch{S=blank();}
+if(!SETS[S.cur])S.cur="USD";
+
+$("cur").innerHTML=Object.entries(SETS).map(([k,v])=>`<option value="${k}" title="${v.n}">${k}</option>`).join("");
+const money=c=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:S.cur}).format(c/100);}catch{return (c/100).toFixed(2);}};
+const denName=c=>{return c>=100?money(c).replace(/[.,]00(?=\D*$)/,""):(S.cur==="GBP"?c+"p":c+"¢");};
+const cents=v=>{const x=parseFloat(v);return isNaN(x)?0:Math.round(x*100);};
+
+function buildDen(){
+  $("den").innerHTML=SETS[S.cur].d.map(c=>`<label class="d"><b>${denName(c)}</b><input type="number" min="0" step="1" inputmode="numeric" data-c="${c}" aria-label="How many ${denName(c)}" value="${S.counts[c]??""}"><span id="v${c}"></span></label>`).join("");
+  $("den").querySelectorAll("input").forEach(el=>el.addEventListener("input",()=>{S.counts[el.dataset.c]=el.value;update();}));
+}
+["label","float","sales","out","keep"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+$("cur").value=S.cur;
+$("cur").addEventListener("change",()=>{S.cur=$("cur").value;S.counts={};buildDen();update();});
+
+let R={};
+let saveTimer;
+function update(){
+  let total=0;
+  SETS[S.cur].d.forEach(c=>{const n=Math.max(0,parseInt(S.counts[c])||0);const v=n*c;total+=v;$("v"+c).textContent=n?money(v):"";});
+  const fl=cents(S.float),sa=cents(S.sales),ou=cents(S.out);
+  const keep=S.keep===""?fl:cents(S.keep);
+  const exp=fl+sa-ou;
+  const diff=total-exp;
+  const left=Math.min(keep,total);
+  const dep=Math.max(total-keep,0);
+  R={total,exp,diff,dep,left};
+  $("sumBills").textContent="Total: "+money(total);
+  $("rCount").textContent=money(total);
+  $("rExp").textContent=money(exp);
+  $("rDep").textContent=money(dep);
+  $("rKeep").textContent=money(left);
+  const v=$("verdict");
+  if(!total&&!exp){v.className="verdict";v.textContent="Enter your counts and register figures.";}
+  else if(diff===0){v.className="verdict ok";v.textContent="Balanced ✓";}
+  else if(diff>0){v.className="verdict over";v.textContent="Over by "+money(diff);}
+  else{v.className="verdict short";v.textContent="Short by "+money(-diff);}
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));$("saved").textContent="Saved in this browser.";}catch{$("saved").textContent="";}},300);
+}
+function summary(){
+  const lines=["Cash drawer count"+(S.label?" — "+S.label:"")];
+  SETS[S.cur].d.forEach(c=>{const n=parseInt(S.counts[c])||0;if(n)lines.push(`${denName(c)} × ${n} = ${money(n*c)}`);});
+  lines.push("","Cash counted: "+money(R.total),"Expected: "+money(R.exp),"Over/short: "+(R.diff>0?"+":"")+money(R.diff),"Deposit: "+money(R.dep),"Left in drawer: "+money(R.left));
+  return lines.join("\n");
+}
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(summary());$("copy").textContent="Copied ✓";}catch{prompt("Copy this:",summary());}setTimeout(()=>$("copy").textContent="Copy summary",1500);});
+$("print").addEventListener("click",()=>window.print());
+$("clear").addEventListener("click",()=>{if(!confirm("Clear the counts and start a new count? Your starting float is kept."))return;const fl=S.float,cur=S.cur;S=blank(cur);S.float=fl;["label","float","sales","out","keep"].forEach(k=>$(k).value=S[k]);buildDen();update();});
+buildDen();update();
+</script>
+</body>
+</html>

@@ -86,5 +86,13 @@
     "path": "apps/011-sale-tags/",
     "launched": "2026-12-26",
     "status": "live"
+  },
+  {
+    "id": "012-cash-count",
+    "name": "Cash Drawer Count",
+    "tagline": "Count the bills and coins in your till, see the deposit after your float, and whether you're over or short.",
+    "path": "apps/012-cash-count/",
+    "launched": "2026-12-27",
+    "status": "live"
   }
 ]
