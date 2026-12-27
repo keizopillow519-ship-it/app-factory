@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Time Card Calculator — weekly hours, breaks, overtime and pay, free</title>
+<meta name="description" content="Type clock-in and clock-out times for each day, subtract breaks, and get weekly hours in h:mm and decimal, overtime and gross pay. Handles overnight shifts. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+.card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stack{display:grid;gap:16px}
+.form{display:grid;gap:12px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.days{display:grid;gap:6px}
+.day{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 64px 58px;gap:6px;align-items:center;font-size:14px}
+.day.head{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.day input{padding:6px 6px;min-width:0}
+.day .h{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.day .h.bad{color:var(--warn);font-weight:400;font-size:12px}
+.res table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.res td{padding:6px 0;border-bottom:1px solid var(--line)}
+.res td:last-child{text-align:right;font-weight:600}
+.res tr.big td{font-size:18px}
+.saved{font-size:12px;color:var(--muted);margin:8px 0 0}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:420px){.day{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 44px 40px;gap:4px;font-size:13px}.day input{padding:6px 3px;font-size:14px}.day input[type=time]::-webkit-calendar-picker-indicator{display:none}.day .h{font-size:13px}}
+@media print{.layout{display:block}.card{border:0;padding:0;margin-bottom:12px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <div><h1>Time Card Calculator</h1><p>Clock in, clock out, minus breaks: weekly hours, overtime and pay. No sign-up. Your times stay in this browser.</p></div>
+    <div class="actions no-print">
+      <button class="btn" id="copy" type="button">Copy summary</button>
+      <button class="btn ghost" id="print" type="button">Print</button>
+      <button class="btn ghost" id="clear" type="button">New week</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card">
+      <h2>This week</h2>
+      <div class="row" style="margin-bottom:12px">
+        <label>Employee<input id="name" maxlength="40" placeholder="Alex"></label>
+        <label>Week starting<input id="week" type="date"></label>
+      </div>
+      <div class="days" id="days"></div>
+      <p class="hint" style="margin-top:8px">Out earlier than in? We treat it as an overnight shift. Break = unpaid minutes.</p>
+    </section>
+
+    <div class="stack">
+      <section class="card form">
+        <h2>Pay rules</h2>
+        <div class="row">
+          <label>Hourly rate<input id="rate" type="number" min="0" step="any" inputmode="decimal" placeholder="18.50"></label>
+          <label>Overtime ×<input id="mult" type="number" min="1" step="0.05" inputmode="decimal" placeholder="1.5"></label>
+        </div>
+        <label>Overtime rule<select id="rule">
+          <option value="weekly">Over 40 h a week</option>
+          <option value="daily">Over 8 h a day, and over 40 h a week</option>
+          <option value="none">No overtime</option>
+        </select></label>
+        <p class="hint">Overtime laws differ by country and state. Check yours; this is a calculator, not payroll advice.</p>
+      </section>
+
+      <section class="card res" aria-live="polite">
+        <h2>Totals</h2>
+        <table>
+          <tr class="big"><td>Total hours</td><td id="rTot"></td></tr>
+          <tr><td>Decimal hours</td><td id="rDec"></td></tr>
+          <tr><td>Regular</td><td id="rReg"></td></tr>
+          <tr><td>Overtime</td><td id="rOt"></td></tr>
+          <tr class="big"><td>Gross pay</td><td id="rPay"></td></tr>
+        </table>
+        <p class="saved" id="saved"></p>
+      </section>
+    </div>
+  </div>
+
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a><span>Privacy: nothing you type is sent anywhere; it's saved only in this browser.</span></footer>
+</main>
+
+<script>
+const KEY="af-timecard-v1";
+const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const $=id=>document.getElementById(id);
+const blank=()=>({name:"",week:"",rate:"",mult:"",rule:"weekly",d:DAYS.map(()=>({i:"",o:"",b:""}))});
+let S;
+try{S={...blank(),...(JSON.parse(localStorage.getItem(KEY))||{})};}catch{S=blank();}
+if(!Array.isArray(S.d)||S.d.length!==7)S.d=blank().d;
+
+const toMin=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||"");return m?(+m[1])*60+(+m[2]):null;};
+const hm=m=>{m=Math.round(m);return Math.floor(m/60)+":"+String(m%60).padStart(2,"0");};
+const dec=m=>(m/60).toFixed(2);
+const money=c=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:guessCur()}).format(c);}catch{return c.toFixed(2);}};
+function guessCur(){try{const r=new Intl.Locale(navigator.language).maximize().region;return {US:"USD",CA:"CAD",GB:"GBP",AU:"AUD",NZ:"NZD",IE:"EUR",DE:"EUR",FR:"EUR",ES:"EUR",IT:"EUR",NL:"EUR",IN:"INR",ZA:"ZAR",SG:"SGD",PH:"PHP"}[r]||"USD";}catch{return "USD";}}
+
+function dayMins(x){
+  const a=toMin(x.i),b=toMin(x.o);
+  if(a===null||b===null)return null;
+  let m=b-a; if(m<=0)m+=1440;
+  m-=Math.max(0,parseFloat(x.b)||0);
+  return m<0?-1:m;
+}
+function build(){
+  $("days").innerHTML=`<div class="day head"><span></span><span>In</span><span>Out</span><span>Break</span><span style="text-align:right">Hours</span></div>`+
+  DAYS.map((n,k)=>`<div class="day"><b>${n}</b><input type="time" data-k="${k}" data-f="i" aria-label="${n} clock in" value="${S.d[k].i}"><input type="time" data-k="${k}" data-f="o" aria-label="${n} clock out" value="${S.d[k].o}"><input type="number" min="0" step="5" inputmode="numeric" placeholder="0" data-k="${k}" data-f="b" aria-label="${n} break minutes" value="${S.d[k].b}"><span class="h" id="h${k}"></span></div>`).join("");
+  $("days").querySelectorAll("input").forEach(el=>el.addEventListener("input",()=>{S.d[el.dataset.k][el.dataset.f]=el.value;update();}));
+}
+["name","week","rate","mult","rule"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+
+let R={};let saveTimer;
+function update(){
+  let tot=0,dailyOt=0;const per=[];
+  S.d.forEach((x,k)=>{
+    const m=dayMins(x);const el=$("h"+k);
+    if(m===null){el.className="h";el.textContent="";per.push(0);return;}
+    if(m<0){el.className="h bad";el.textContent="break too long";per.push(0);return;}
+    el.className="h";el.textContent=hm(m);per.push(m);tot+=m;
+    if(S.rule==="daily")dailyOt+=Math.max(0,m-480);
+  });
+  let ot=0;
+  if(S.rule!=="none"){const reg0=tot-dailyOt;ot=dailyOt+Math.max(0,reg0-2400);}
+  const reg=tot-ot;
+  const rate=Math.max(0,parseFloat(S.rate)||0),mult=parseFloat(S.mult)||1.5;
+  const pay=reg/60*rate+ot/60*rate*mult;
+  R={tot,reg,ot,pay,rate,mult,per};
+  $("rTot").textContent=hm(tot);
+  $("rDec").textContent=dec(tot)+" h";
+  $("rReg").textContent=hm(reg)+" ("+dec(reg)+")";
+  $("rOt").textContent=hm(ot)+" ("+dec(ot)+")";
+  $("rPay").textContent=rate?money(Math.round(pay*100)/100):"Add a rate";
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));$("saved").textContent="Saved in this browser.";}catch{$("saved").textContent="";}},300);
+}
+function summary(){
+  const L=["Time card"+(S.name?" — "+S.name:"")+(S.week?" (week of "+S.week+")":"")];
+  S.d.forEach((x,k)=>{if(R.per[k])L.push(`${DAYS[k]} ${x.i}–${x.o}${parseFloat(x.b)?" (break "+x.b+" min)":""} = ${hm(R.per[k])}`);});
+  L.push("","Total: "+hm(R.tot)+" ("+dec(R.tot)+" h)","Regular: "+dec(R.reg)+" h","Overtime: "+dec(R.ot)+" h");
+  if(R.rate)L.push("Gross pay: "+money(Math.round(R.pay*100)/100)+" at "+R.rate+"/h, OT ×"+R.mult);
+  return L.join("\n");
+}
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(summary());$("copy").textContent="Copied ✓";}catch{prompt("Copy this:",summary());}setTimeout(()=>$("copy").textContent="Copy summary",1500);});
+$("print").addEventListener("click",()=>window.print());
+$("clear").addEventListener("click",()=>{if(!confirm("Clear this week's times? Name, rate and rules are kept."))return;S.d=blank().d;S.week="";$("week").value="";build();update();});
+build();update();
+</script>
+</body>
+</html>

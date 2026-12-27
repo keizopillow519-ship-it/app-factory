@@ -94,5 +94,13 @@
     "path": "apps/012-cash-count/",
     "launched": "2026-12-27",
     "status": "live"
+  },
+  {
+    "id": "013-time-card",
+    "name": "Time Card Calculator",
+    "tagline": "Type clock-in and clock-out times, minus breaks, and get weekly hours, overtime and pay. Handles overnight shifts.",
+    "path": "apps/013-time-card/",
+    "launched": "2026-12-28",
+    "status": "live"
   }
 ]
