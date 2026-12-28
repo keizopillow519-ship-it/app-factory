@@ -102,5 +102,13 @@
     "path": "apps/013-time-card/",
     "launched": "2026-12-28",
     "status": "live"
+  },
+  {
+    "id": "014-break-even",
+    "name": "Break-Even Calculator",
+    "tagline": "List your monthly costs and what each sale earns, and see how many sales a month (and a day) you need to break even.",
+    "path": "apps/014-break-even/",
+    "launched": "2026-12-29",
+    "status": "live"
   }
 ]

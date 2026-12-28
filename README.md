@@ -23,6 +23,7 @@ One small, useful web app every day. English, worldwide, free to try.
 | 011 | [Sale Price Tag Maker](apps/011-sale-tags/) | 2026-12-26 |
 | 012 | [Cash Drawer Count](apps/012-cash-count/) | 2026-12-27 |
 | 013 | [Time Card Calculator](apps/013-time-card/) | 2026-12-28 |
+| 014 | [Break-Even Calculator](apps/014-break-even/) | 2026-12-29 |
 
 ## Publishing
 Static files only. Served with GitHub Pages from `main` (root).

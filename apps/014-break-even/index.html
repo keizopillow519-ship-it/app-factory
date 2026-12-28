@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Break-Even Calculator — how many sales a month to cover your costs, free</title>
+<meta name="description" content="List your monthly fixed costs, your average sale and what each sale costs you, and see how many sales a month (and a day) you need to break even or hit a profit goal. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.stack{display:grid;gap:16px}
+.form{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cost{display:grid;grid-template-columns:minmax(0,1fr) 110px 32px;gap:8px;align-items:center;margin-bottom:6px}
+.cost input{padding:6px 8px}
+.cost input[type=number]{text-align:right}
+.x{border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
+.sub{font-size:13px;color:var(--muted);margin:8px 0 0;text-align:right}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.res table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.res td{padding:6px 0;border-bottom:1px solid var(--line)}
+.res td:last-child{text-align:right;font-weight:600}
+.headline{font-size:28px;font-weight:700;margin:0 0 4px;font-variant-numeric:tabular-nums}
+.headline small{font-size:14px;font-weight:500;color:var(--muted)}
+.verdict{margin-top:12px;padding:10px;border-radius:10px;font-weight:700;text-align:center;border:1px solid var(--line)}
+.verdict.ok{color:var(--ok);border-color:var(--ok)}
+.verdict.bad{color:#c8102e;border-color:#c8102e}
+.neg{color:#c8102e}
+@media (prefers-color-scheme:dark){.verdict.bad{color:#ff7a8a;border-color:#ff7a8a}.neg{color:#ff7a8a}}
+.saved{font-size:12px;color:var(--muted);margin:8px 0 0}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media print{.layout{display:block}.card{border:0;padding:0;margin-bottom:12px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <div><h1>Break-Even Calculator</h1><p>How many sales a month do you need to cover your costs? No sign-up. Your numbers stay in this browser.</p></div>
+    <div class="actions no-print">
+      <button class="btn" id="copy" type="button">Copy summary</button>
+      <button class="btn ghost" id="print" type="button">Print</button>
+      <button class="btn ghost" id="clear" type="button">Start over</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="stack">
+      <section class="card">
+        <h2>Monthly fixed costs</h2>
+        <p class="hint" style="margin-bottom:8px">Costs you pay every month whether you sell or not.</p>
+        <div id="costs"></div>
+        <button class="btn ghost no-print" id="add" type="button">+ Add cost</button>
+        <p class="sub" id="fixedTotal"></p>
+      </section>
+
+      <section class="card form">
+        <h2>Each sale</h2>
+        <div class="row">
+          <label>Average sale price<input id="price" type="number" min="0" step="any" inputmode="decimal" placeholder="25.00"></label>
+          <label>Currency<select id="cur"></select></label>
+        </div>
+        <div class="row">
+          <label>Cost of goods per sale<input id="cogs" type="number" min="0" step="any" inputmode="decimal" placeholder="10.00"></label>
+          <label>Card / platform fee (%)<input id="fee" type="number" min="0" max="50" step="any" inputmode="decimal" placeholder="2.9"></label>
+        </div>
+        <div class="row">
+          <label>Profit you want / month<input id="goal" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+          <label>Days open / month<input id="days" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="26"></label>
+        </div>
+        <p class="hint">Cost of goods = what you pay for the product, packaging and anything else that goes out with each sale. Use an average if your sales vary.</p>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card res" aria-live="polite">
+        <h2>To break even</h2>
+        <p class="headline" id="beUnits"></p>
+        <table>
+          <tr><td>Sales a day</td><td id="beDay"></td></tr>
+          <tr><td>Revenue a month</td><td id="beRev"></td></tr>
+          <tr><td>Kept from each sale</td><td id="contrib"></td></tr>
+          <tr><td>Kept per 100 of revenue</td><td id="cm"></td></tr>
+        </table>
+        <div class="verdict" id="msg" hidden></div>
+      </section>
+
+      <section class="card res" id="goalCard">
+        <h2>To make your profit goal</h2>
+        <table>
+          <tr><td>Sales a month</td><td id="gUnits"></td></tr>
+          <tr><td>Sales a day</td><td id="gDay"></td></tr>
+          <tr><td>Revenue a month</td><td id="gRev"></td></tr>
+        </table>
+      </section>
+
+      <section class="card res form">
+        <h2>Check a month</h2>
+        <label>If I make this many sales<input id="test" type="number" min="0" step="1" inputmode="numeric" placeholder="300"></label>
+        <table>
+          <tr><td>Revenue</td><td id="tRev"></td></tr>
+          <tr><td>Profit (before tax)</td><td id="tProfit"></td></tr>
+        </table>
+        <p class="saved" id="saved"></p>
+      </section>
+    </div>
+  </div>
+
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a><span>Privacy: nothing you type is sent anywhere; it's saved only in this browser. Estimates only, not financial or tax advice.</span></footer>
+</main>
+
+<script>
+const KEY="af-breakeven-v1";
+const CURS=["USD","CAD","GBP","EUR","AUD","NZD","INR","SGD","ZAR"];
+const $=id=>document.getElementById(id);
+function guessCur(){try{const r=new Intl.Locale(navigator.language).maximize().region;return {US:"USD",CA:"CAD",GB:"GBP",AU:"AUD",NZ:"NZD",IN:"INR",SG:"SGD",ZA:"ZAR"}[r]||(["DE","FR","ES","IT","NL","IE","AT","BE","FI","PT"].includes(r)?"EUR":"USD");}catch{return "USD";}}
+const blank=()=>({cur:guessCur(),costs:[{n:"Rent",v:""},{n:"Wages",v:""},{n:"Utilities & phone",v:""},{n:"Software & insurance",v:""}],price:"",cogs:"",fee:"",goal:"",days:"",test:""});
+let S;
+try{S={...blank(),...(JSON.parse(localStorage.getItem(KEY))||{})};}catch{S=blank();}
+if(!CURS.includes(S.cur))S.cur="USD";
+if(!Array.isArray(S.costs))S.costs=blank().costs;
+
+$("cur").innerHTML=CURS.map(c=>`<option>${c}</option>`).join("");
+$("cur").value=S.cur;
+const num=v=>{const x=parseFloat(v);return isNaN(x)||x<0?0:x;};
+const money=x=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:S.cur}).format(x);}catch{return x.toFixed(2);}};
+const int=x=>new Intl.NumberFormat().format(x);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function buildCosts(){
+  $("costs").innerHTML=S.costs.map((c,i)=>`<div class="cost"><input data-i="${i}" data-k="n" maxlength="40" value="${esc(c.n)}" aria-label="Cost name" placeholder="Cost"><input data-i="${i}" data-k="v" type="number" min="0" step="any" inputmode="decimal" value="${esc(c.v)}" aria-label="Monthly amount for ${esc(c.n||"cost")}" placeholder="0"><button class="x no-print" data-del="${i}" type="button" aria-label="Remove">×</button></div>`).join("");
+  $("costs").querySelectorAll("input").forEach(el=>el.addEventListener("input",()=>{S.costs[el.dataset.i][el.dataset.k]=el.value;update();}));
+  $("costs").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{S.costs.splice(+b.dataset.del,1);buildCosts();update();}));
+}
+$("add").addEventListener("click",()=>{S.costs.push({n:"",v:""});buildCosts();update();const ins=$("costs").querySelectorAll("input[data-k=n]");ins[ins.length-1].focus();});
+["price","cogs","fee","goal","days","test"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;update();});});
+$("cur").addEventListener("change",()=>{S.cur=$("cur").value;update();});
+
+let R={};let saveTimer;
+function update(){
+  const fixed=S.costs.reduce((a,c)=>a+num(c.v),0);
+  const price=num(S.price),cogs=num(S.cogs),fee=Math.min(num(S.fee),100)/100,goal=num(S.goal);
+  const days=Math.min(Math.max(parseInt(S.days)||26,1),31);
+  const contrib=price-cogs-price*fee;
+  const cmr=price>0?contrib/price:0;
+  $("fixedTotal").textContent="Total: "+money(fixed)+" / month";
+  const msg=$("msg");msg.hidden=true;
+  const dash="—";
+  R={fixed,price,contrib,days,goal};
+  if(price<=0){
+    $("beUnits").innerHTML=`${dash} <small>enter your average sale</small>`;
+    ["beDay","beRev","contrib","cm","gUnits","gDay","gRev","tRev","tProfit"].forEach(id=>$(id).textContent=dash);
+    R.ok=false;
+  }else if(contrib<=0){
+    $("beUnits").innerHTML=`Never <small>at this price</small>`;
+    ["beDay","beRev","gUnits","gDay","gRev"].forEach(id=>$(id).textContent=dash);
+    $("contrib").textContent=money(contrib);$("cm").textContent=money(cmr*100);
+    msg.hidden=false;msg.className="verdict bad";msg.textContent="Each sale costs you more than it brings in. Raise the price or cut the cost per sale.";
+    R.ok=false;
+  }else{
+    const be=Math.ceil(fixed/contrib-1e-9),g=Math.ceil((fixed+goal)/contrib-1e-9);
+    R.ok=true;R.be=be;R.g=g;
+    $("beUnits").innerHTML=`${int(be)} <small>sales a month</small>`;
+    $("beDay").textContent=(be/days).toFixed(1)+` (over ${days} days)`;
+    $("beRev").textContent=money(be*price);
+    $("contrib").textContent=money(contrib);
+    $("cm").textContent=money(cmr*100);
+    $("gUnits").textContent=goal?int(g):dash;
+    $("gDay").textContent=goal?(g/days).toFixed(1):dash;
+    $("gRev").textContent=goal?money(g*price):dash;
+  }
+  $("goalCard").style.opacity=goal?"1":".6";
+  const t=parseInt(S.test);
+  if(price>0&&!isNaN(t)&&t>=0){
+    const p=t*contrib-fixed;R.test=t;R.tp=p;
+    $("tRev").textContent=money(t*price);
+    $("tProfit").textContent=(p<0?"Loss ":"")+money(Math.abs(p));
+    $("tProfit").className=p<0?"neg":"";$("tProfit").style.color=p<0?"":"var(--ok)";
+  }else{R.test=null;$("tRev").textContent=dash;$("tProfit").textContent=dash;$("tProfit").style.color="";}
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));$("saved").textContent="Saved in this browser.";}catch{$("saved").textContent="";}},300);
+}
+function summary(){
+  const L=["Break-even plan"];
+  S.costs.forEach(c=>{if(num(c.v))L.push(`${c.n||"Cost"}: ${money(num(c.v))}`);});
+  L.push("Fixed costs / month: "+money(R.fixed),"Average sale: "+money(R.price),"Kept per sale: "+money(R.contrib||0));
+  if(R.ok){L.push("","Break-even: "+int(R.be)+" sales/month ("+(R.be/R.days).toFixed(1)+"/day), "+money(R.be*R.price)+" revenue");
+    if(R.goal)L.push("Profit goal "+money(R.goal)+": "+int(R.g)+" sales/month ("+(R.g/R.days).toFixed(1)+"/day), "+money(R.g*R.price)+" revenue");}
+  else L.push("","Break-even: not reachable at this price");
+  if(R.test!=null)L.push("At "+int(R.test)+" sales: "+(R.tp<0?"loss ":"profit ")+money(Math.abs(R.tp)));
+  return L.join("\n");
+}
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(summary());$("copy").textContent="Copied ✓";}catch{prompt("Copy this:",summary());}setTimeout(()=>$("copy").textContent="Copy summary",1500);});
+$("print").addEventListener("click",()=>window.print());
+$("clear").addEventListener("click",()=>{if(!confirm("Clear everything and start over?"))return;S=blank();["price","cogs","fee","goal","days","test"].forEach(k=>$(k).value="");$("cur").value=S.cur;buildCosts();update();});
+buildCosts();update();
+</script>
+</body>
+</html>
