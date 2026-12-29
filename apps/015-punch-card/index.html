@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Loyalty Punch Card Maker — printable stamp cards for cafés and small shops</title>
+<meta name="description" content="Make printable loyalty punch cards (stamp cards) for your café, salon or shop. Pick the number of stamps and the reward, then print 8 business-card-size cards per sheet. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.form{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)}
+.chk input{width:auto}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.swatches button[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:2px}
+.preview{position:sticky;top:16px;display:grid;gap:12px}
+.preview h2{font-size:14px;margin:0;color:var(--muted);font-weight:600}
+/* the card: always light, it is printed. Sizes scale with the card width (cqw). */
+.pc{container-type:inline-size;background:#fff;color:#16181c;border:1px solid #d9dce1;border-radius:10px;aspect-ratio:85/55;overflow:hidden}
+.pc .in{height:100%;padding:5cqw 5.5cqw;display:flex;flex-direction:column;gap:2.2cqw;border-top:2.4cqw solid var(--cc,#16181c)}
+.pc .hd{display:flex;justify-content:space-between;align-items:baseline;gap:3cqw}
+.pc .biz{font-weight:700;font-size:5.4cqw;line-height:1.1;color:var(--cc,#16181c);word-break:break-word}
+.pc .ttl{font-size:3.2cqw;letter-spacing:.12em;text-transform:uppercase;color:#5b616b;white-space:nowrap}
+.pc .rw{font-size:3.9cqw;line-height:1.25;word-break:break-word}
+.pc .st{display:grid;gap:2.2cqw;grid-template-columns:repeat(var(--cols,5),1fr);margin:auto 0;justify-items:center}
+.pc .st span{width:min(100%,12cqw);aspect-ratio:1;border-radius:50%;border:.5cqw solid var(--cc,#16181c);display:grid;place-items:center;font-size:3.4cqw;color:#9aa0a8;font-weight:600}
+.pc .st span.last{background:var(--cc,#16181c);color:#fff;font-size:2.6cqw;letter-spacing:.04em}
+.pc .ft{display:flex;justify-content:space-between;gap:3cqw;font-size:2.8cqw;color:#5b616b;align-items:flex-end}
+.pc .ft .nm{flex:1;border-bottom:1px solid #9aa0a8;padding-bottom:.4cqw;white-space:nowrap}
+.pc.back .in{justify-content:center;text-align:center;gap:3cqw}
+.pc.back .terms{font-size:3.2cqw;color:#3a3f47;white-space:pre-wrap;word-break:break-word}
+.pc.back .ct{font-size:3.4cqw;font-weight:600;word-break:break-word}
+.sheet{display:none}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.preview{position:static}}
+@media print{
+  @page{margin:10mm}
+  .wrap{padding:0;max-width:none}
+  .sheet{display:grid;grid-template-columns:repeat(2,85mm);grid-auto-rows:55mm;gap:6mm 8mm;justify-content:center;break-after:page}
+  .sheet:last-child{break-after:auto}
+  .sheet .pc{border:1px dashed #b8bcc3;border-radius:0}
+  .pc .in{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pc .st span.last{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Loyalty Punch Card Maker</h1><p>Printable stamp cards for your café, salon or shop: "buy 9, get the 10th free". 8 cards per sheet. No sign-up.</p></div>
+    <div class="actions"><button class="btn" id="print" type="button">Print / Save PDF</button></div>
+  </div>
+
+  <div class="layout no-print">
+    <form class="form card" id="f" autocomplete="off" onsubmit="return false">
+      <div class="row">
+        <label>Business name<input id="biz" placeholder="Corner Bean Café"></label>
+        <label>Card title<input id="title"></label>
+      </div>
+      <label>Reward<input id="reward"></label>
+      <div class="row">
+        <label>Stamps on the card<select id="n"></select></label>
+        <label>Last box says<input id="last" maxlength="8"></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="nums"> Number the boxes</label>
+      <label class="chk"><input type="checkbox" id="name"> Add a "Name" line</label>
+      <label>Small print (back of card)<textarea id="terms" rows="2"></textarea></label>
+      <label>Contact line (back of card)<input id="contact" placeholder="12 Main St · cornerbean.com · 555-0134"></label>
+      <label class="chk"><input type="checkbox" id="back"> Print a back side (second page)</label>
+      <label>Colour</label>
+      <div class="swatches" id="sw"></div>
+      <p class="hint">Print at 100% (not "fit to page"). Each card is 85 × 55 mm, about business-card size; cut along the dashed lines. For the back, put the printed sheet back in the tray and print page 2 on the other side.</p>
+    </form>
+
+    <div class="preview">
+      <h2>Front</h2>
+      <div class="pc" id="front" aria-label="Card front preview"></div>
+      <h2 id="backh">Back</h2>
+      <div class="pc back" id="backp" aria-label="Card back preview"></div>
+    </div>
+  </div>
+
+  <div id="sheets" aria-hidden="true"></div>
+
+  <p class="hint no-print" style="margin-top:16px">Privacy: everything you type stays in this browser (saved locally so it's here next time). Nothing is sent to a server.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-punch-card-v1";
+const COLORS=["#16181c","#7a4a2a","#b3261e","#1f6f43","#2f5bea","#7b3fa0"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const blank=()=>({biz:"",title:"Loyalty card",reward:"Buy 9 coffees, get the 10th free",n:10,last:"FREE",nums:true,name:false,
+  terms:"One stamp per purchase. Not exchangeable for cash. Lost cards can't be replaced.",contact:"",back:true,color:COLORS[0]});
+let S;
+try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+S.n=Math.min(12,Math.max(4,parseInt(S.n)||10));
+$("n").innerHTML=Array.from({length:9},(_,i)=>`<option value="${i+4}">${i+4}</option>`).join("");
+const T=["biz","title","reward","last","terms","contact","n"],C=["nums","name","back"];
+T.forEach(k=>{$(k).value=S[k];$(k).addEventListener("input",()=>{S[k]=k==="n"?+$(k).value:$(k).value;update();});});
+C.forEach(k=>{$(k).checked=!!S[k];$(k).addEventListener("change",()=>{S[k]=$(k).checked;update();});});
+$("sw").innerHTML=COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join("");
+$("sw").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b){S.color=b.dataset.c;update();}});
+
+function cols(n){return n<=6?n:Math.ceil(n/2);}
+function frontHTML(){
+  const boxes=Array.from({length:S.n},(_,i)=>i===S.n-1&&S.last.trim()
+    ?`<span class="last">${esc(S.last.trim())}</span>`:`<span>${S.nums?i+1:""}</span>`).join("");
+  return `<div class="in"><div class="hd"><div class="biz">${esc(S.biz)||'<span style="color:#9aa0a8">Your business</span>'}</div><div class="ttl">${esc(S.title)}</div></div>
+    ${S.reward?`<div class="rw">${esc(S.reward)}</div>`:""}
+    <div class="st" style="--cols:${cols(S.n)}">${boxes}</div>
+    ${S.name?`<div class="ft"><span class="nm">Name</span></div>`:""}</div>`;
+}
+function backHTML(){
+  return `<div class="in">${S.biz?`<div class="biz">${esc(S.biz)}</div>`:""}
+    ${S.terms?`<div class="terms">${esc(S.terms)}</div>`:""}${S.contact?`<div class="ct">${esc(S.contact)}</div>`:""}</div>`;
+}
+let saveTimer;
+function update(){
+  document.documentElement.style.setProperty("--cc",S.color);
+  [...$("sw").children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.c===S.color)));
+  $("front").innerHTML=frontHTML();
+  $("backp").innerHTML=backHTML();
+  $("backp").hidden=$("backh").hidden=!S.back;
+  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
+}
+function buildSheets(){
+  const page=(cls,html)=>`<div class="sheet">${Array.from({length:8},()=>`<div class="pc ${cls}">${html}</div>`).join("")}</div>`;
+  $("sheets").innerHTML=page("",frontHTML())+(S.back?page("back",backHTML()):"");
+}
+function save(){clearTimeout(saveTimer);try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+addEventListener("pagehide",save);
+addEventListener("beforeprint",buildSheets);
+$("print").addEventListener("click",()=>{buildSheets();const t=document.title;document.title=("punch-cards-"+(S.biz||"shop")).replace(/[^\w.-]+/g,"_");window.print();document.title=t;});
+update();
+</script>
+</body>
+</html>

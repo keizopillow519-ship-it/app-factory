@@ -110,5 +110,13 @@
     "path": "apps/014-break-even/",
     "launched": "2026-12-29",
     "status": "live"
+  },
+  {
+    "id": "015-punch-card",
+    "name": "Loyalty Punch Card Maker",
+    "tagline": "Make printable stamp cards for your café or shop: pick the stamps and the reward, print 8 cards per sheet.",
+    "path": "apps/015-punch-card/",
+    "launched": "2026-12-30",
+    "status": "live"
   }
 ]
