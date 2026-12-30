@@ -25,6 +25,7 @@ One small, useful web app every day. English, worldwide, free to try.
 | 013 | [Time Card Calculator](apps/013-time-card/) | 2026-12-28 |
 | 014 | [Break-Even Calculator](apps/014-break-even/) | 2026-12-29 |
 | 015 | [Loyalty Punch Card Maker](apps/015-punch-card/) | 2026-12-30 |
+| 016 | [Price Increase Notice Maker](apps/016-price-increase/) | 2026-12-31 |
 
 ## Publishing
 Static files only. Served with GitHub Pages from `main` (root).

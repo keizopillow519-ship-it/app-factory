@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Price Increase Notice Maker — tell customers about new prices, politely</title>
+<meta name="description" content="Write a polite price increase notice for your customers or clients. Raise prices by a %, round them, see old vs new, then print a counter sign or copy the email. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.form{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.items{display:grid;gap:6px}
+.it{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 32px;gap:6px;align-items:center}
+.it .x{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
+.it.hd{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:6px}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.out{display:grid;gap:12px}
+textarea#mail{font:13px/1.5 var(--f-mono);min-height:280px}
+/* the notice is printed: keep it light */
+.notice{background:#fff;color:#16181c;border:1px solid #d9dce1;border-radius:10px;padding:28px 26px;display:grid;gap:12px}
+.notice h2{margin:0;font-size:24px;line-height:1.2}
+.notice .biz{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#5b616b}
+.notice p{margin:0;white-space:pre-wrap}
+.notice table{border-collapse:collapse;width:100%;font-size:14px}
+.notice th,.notice td{text-align:left;padding:6px 4px;border-bottom:1px solid #e3e6eb}
+.notice th{font-size:12px;color:#5b616b;font-weight:600}
+.notice td.n,.notice th.n{text-align:right;white-space:nowrap}
+.notice td.old{color:#7b818b;text-decoration:line-through}
+.notice .sig{font-weight:600}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media print{
+  @page{margin:16mm}
+  .wrap{padding:0;max-width:none}
+  .notice{border:0;padding:0;font-size:16px}
+  .notice h2{font-size:32px}
+  .notice table{font-size:16px}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Price Increase Notice Maker</h1><p>Raise prices by a %, round them, and tell customers politely: a printable sign and a ready-to-send email.</p></div>
+    <div class="actions"><button class="btn" id="print" type="button">Print sign / PDF</button><button class="btn ghost" id="copy" type="button">Copy email</button></div>
+  </div>
+
+  <div class="layout">
+    <form class="form card no-print" id="f" autocomplete="off" onsubmit="return false">
+      <div class="row">
+        <label>Business name<input id="biz" placeholder="Maple Street Bakery"></label>
+        <label>New prices start<input id="date" type="date"></label>
+      </div>
+      <div class="row3">
+        <label>Increase %<input id="pct" type="number" min="0" max="500" step="0.5" inputmode="decimal"></label>
+        <label>Round up to<select id="round">
+          <option value="none">No rounding</option><option value="0.05">0.05</option><option value="0.10">0.10</option>
+          <option value="0.25">0.25</option><option value="0.50">0.50</option><option value="1">Whole number</option><option value="99">.99 ending</option>
+        </select></label>
+        <label>Currency<input id="cur" maxlength="4"></label>
+      </div>
+      <div class="items" id="items"></div>
+      <div class="actions"><button class="btn ghost" id="add" type="button">+ Add item</button><button class="btn ghost" id="clear" type="button">Clear items</button></div>
+      <p class="hint">Type a new price yourself to override the % for that item. Leave items empty to send a notice without a price list.</p>
+      <label>Who is it for<select id="aud"><option value="customers">Walk-in customers</option><option value="clients">Clients (services)</option></select></label>
+      <label>Why (optional, one or two lines)<textarea id="why" rows="2"></textarea></label>
+      <label>Sign-off name<input id="sig" placeholder="Anna and the team"></label>
+      <label>Contact line (optional)<input id="contact" placeholder="hello@maplestbakery.com · 555-0182"></label>
+    </form>
+
+    <div class="out">
+      <div class="tabs no-print" role="group" aria-label="Preview">
+        <button class="btn ghost" type="button" data-v="sign" aria-pressed="true">Sign</button>
+        <button class="btn ghost" type="button" data-v="mail" aria-pressed="false">Email text</button>
+      </div>
+      <div class="notice" id="sign" aria-label="Printable notice"></div>
+      <textarea id="mail" class="no-print" hidden aria-label="Email text" readonly></textarea>
+      <p class="hint no-print" id="sum"></p>
+    </div>
+  </div>
+
+  <p class="hint no-print" style="margin-top:16px">Privacy: everything you type stays in this browser (saved locally so it's here next time). Nothing is sent to a server. This tool writes a notice; it is not legal advice. Check any notice period your contracts or local rules require.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-price-increase-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function nextMonth(){const d=new Date();d.setMonth(d.getMonth()+1,1);return d.toISOString().slice(0,10);}
+const blank=()=>({biz:"",date:nextMonth(),pct:5,round:"0.05",cur:"$",aud:"customers",
+  why:"The cost of ingredients, rent and energy has gone up, and we want to keep using the same good ingredients.",sig:"",contact:"",
+  items:[{n:"Coffee",o:"3.50",p:""},{n:"Croissant",o:"2.80",p:""},{n:"Sourdough loaf",o:"6.00",p:""}],view:"sign"});
+let S;
+try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+if(!Array.isArray(S.items))S.items=[];
+
+function num(v){const x=parseFloat(String(v).replace(/[^\d.\-]/g,""));return isFinite(x)?x:NaN;}
+function roundP(x){
+  if(S.round==="none")return Math.round(x*100)/100;
+  if(S.round==="99"){const w=Math.ceil(x-0.99+1e-9)+0.99;return Math.round(w*100)/100;}
+  const s=parseFloat(S.round);return Math.round(Math.ceil(x/s-1e-9)*s*100)/100;
+}
+function newPrice(it){const p=num(it.p);if(!isNaN(p))return p;const o=num(it.o);if(isNaN(o))return NaN;return roundP(o*(1+(num(S.pct)||0)/100));}
+const money=x=>isNaN(x)?"":S.cur+x.toFixed(2);
+function fmtDate(v){if(!v)return"soon";const d=new Date(v+"T12:00:00");return isNaN(d)?v:d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});}
+function rows(){return S.items.filter(it=>it.n.trim()||!isNaN(num(it.o)));}
+
+function renderItems(){
+  $("items").innerHTML=`<div class="it hd"><span>Item</span><span>Now</span><span>New</span><span></span></div>`+
+    S.items.map((it,i)=>`<div class="it" data-i="${i}"><input data-k="n" value="${esc(it.n)}" aria-label="Item ${i+1} name" placeholder="Item">
+    <input data-k="o" value="${esc(it.o)}" inputmode="decimal" aria-label="Item ${i+1} current price" placeholder="0.00">
+    <input data-k="p" value="${esc(it.p)}" inputmode="decimal" aria-label="Item ${i+1} new price" placeholder="">
+    <button class="x" type="button" aria-label="Remove item ${i+1}">×</button></div>`).join("");
+  placeholders();
+}
+function placeholders(){[...$("items").querySelectorAll(".it[data-i]")].forEach(r=>{const it=S.items[r.dataset.i];const p=newPrice({o:it.o,p:""});r.querySelector('[data-k="p"]').placeholder=isNaN(p)?"":p.toFixed(2);});}
+$("items").addEventListener("input",e=>{const r=e.target.closest("[data-i]");if(!r)return;S.items[r.dataset.i][e.target.dataset.k]=e.target.value;if(e.target.dataset.k==="o")placeholders();update();});
+$("items").addEventListener("click",e=>{if(!e.target.closest(".x"))return;S.items.splice(e.target.closest("[data-i]").dataset.i,1);renderItems();update();});
+$("add").addEventListener("click",()=>{S.items.push({n:"",o:"",p:""});renderItems();update();$("items").querySelector(".it:last-child input").focus();});
+$("clear").addEventListener("click",()=>{if(S.items.length&&!confirm("Remove all items?"))return;S.items=[];renderItems();update();});
+
+const F=["biz","date","pct","round","cur","aud","why","sig","contact"];
+F.forEach(k=>{$(k).value=S[k];$(k).addEventListener("input",()=>{S[k]=$(k).value;if(k==="pct"||k==="round")placeholders();update();});});
+document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(b){S.view=b.dataset.v;update();}});
+
+function mailText(){
+  const biz=S.biz.trim()||"[Business name]",when=fmtDate(S.date),cl=S.aud==="clients";
+  const list=rows().map(it=>{const o=num(it.o),n=newPrice(it);return `- ${it.n.trim()||"Item"}: ${money(o)} → ${money(n)}`;}).join("\n");
+  return [`Subject: Our prices from ${when}`,"",cl?"Hi [Name],":"Dear customers,","",
+    `Thank you for ${cl?"working with":"choosing"} ${biz}. We're writing to let you know that from ${when}, some of our prices will change.`,
+    S.why.trim()?"\n"+S.why.trim():"",list?"\nNew prices:\n"+list:"",
+    cl?`\nWork booked or invoiced before ${when} stays at the current rate. If you have any questions, just reply to this email.`
+      :"\nWe've kept the increase as small as we can. Thank you for your support; we look forward to seeing you soon.",
+    "","Kind regards,",S.sig.trim()||biz,S.contact.trim()].filter((l,i,a)=>!(l===""&&a[i-1]==="")).join("\n").trim();
+}
+function signHTML(){
+  const r=rows(),when=fmtDate(S.date);
+  return `${S.biz?`<div class="biz">${esc(S.biz)}</div>`:""}<h2>Our prices are changing</h2>
+    <p>From <b>${esc(when)}</b>, some of our prices will go up.${S.why.trim()?" "+esc(S.why.trim()):""}</p>
+    ${r.length?`<table><thead><tr><th>Item</th><th class="n">Now</th><th class="n">From ${esc(S.date?new Date(S.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):"then")}</th></tr></thead><tbody>
+    ${r.map(it=>`<tr><td>${esc(it.n)}</td><td class="n old">${esc(money(num(it.o)))}</td><td class="n"><b>${esc(money(newPrice(it)))}</b></td></tr>`).join("")}</tbody></table>`:""}
+    <p>Thank you for your support.</p>${S.sig.trim()?`<p class="sig">${esc(S.sig.trim())}</p>`:""}${S.contact.trim()?`<p>${esc(S.contact.trim())}</p>`:""}`;
+}
+let saveTimer;
+function update(){
+  $("sign").innerHTML=signHTML();$("mail").value=mailText();
+  const m=S.view==="mail";$("sign").classList.toggle("no-print",false);$("sign").hidden=m;$("mail").hidden=!m;
+  document.querySelectorAll(".tabs [data-v]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===S.view)));
+  const r=rows().filter(it=>!isNaN(num(it.o))&&num(it.o)>0);
+  if(r.length){const o=r.reduce((a,it)=>a+num(it.o),0),n=r.reduce((a,it)=>a+newPrice(it),0);
+    $("sum").textContent=`Across ${r.length} item${r.length>1?"s":""}: ${money(o)} → ${money(n)}, an average rise of ${((n/o-1)*100).toFixed(1)}%.`;}
+  else $("sum").textContent="";
+  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
+}
+function save(){clearTimeout(saveTimer);try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+addEventListener("pagehide",save);
+$("print").addEventListener("click",()=>{const v=S.view;S.view="sign";update();const t=document.title;document.title=("price-notice-"+(S.biz||"shop")).replace(/[^\w.-]+/g,"_");window.print();document.title=t;S.view=v;update();});
+$("copy").addEventListener("click",async()=>{const b=$("copy");try{await navigator.clipboard.writeText(mailText());b.textContent="Copied";}catch{S.view="mail";update();$("mail").select();b.textContent="Select & copy";}setTimeout(()=>b.textContent="Copy email",1500);});
+renderItems();update();
+</script>
+</body>
+</html>
