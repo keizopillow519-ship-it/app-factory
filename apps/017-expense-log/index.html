@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Business Expense Log — free expense tracker by category for the self-employed</title>
+<meta name="description" content="Log business expenses on your phone: date, what it was, category and amount. See totals by category and by month, then print or download a CSV for your accountant. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+[hidden]{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.meta{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
+.add button{height:38px}
+.hint,.saved{font-size:12px;color:var(--muted);margin:0}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.totals div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.totals span{display:block;font-size:12px;color:var(--muted)}
+.totals b{font-size:20px;font-family:var(--f-mono);word-break:break-all}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:16px}
+.split h2,.card h2{font-size:15px;margin:0 0 8px}
+.bar{height:6px;border-radius:3px;background:var(--accent);opacity:.7;margin-top:3px}
+.tblwrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl th.n,.tbl td.n{text-align:right;font-family:var(--f-mono)}
+.tbl td input,.tbl td select{padding:5px 6px}
+.tbl td input[type=date]{max-width:140px}
+.tbl td.n input{text-align:right;max-width:90px;margin-left:auto;display:block}
+.tbl button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
+.filter{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.filter select{width:auto}
+.printhead{display:none}
+@media (max-width:640px){
+  .meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .meta label:first-child{grid-column:1/-1}
+  .add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .add label.what{grid-column:1/-1;order:-1}
+  .add button{grid-column:1/-1}
+  .totals b{font-size:16px}
+  .split{grid-template-columns:minmax(0,1fr)}
+  #tbl thead{display:none}
+  #tbl tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+  #tbl td{border:0;padding:0}
+  #tbl td:nth-child(2){grid-column:1/-1;order:-1}
+  #tbl td input[type=date],#tbl td.n input{max-width:none}
+  #tbl td:nth-child(3){grid-column:1/3}
+}
+@media print{
+  @page{margin:12mm}
+  .printhead{display:block}
+  .printhead h2{margin:0 0 4px;font-size:18px}
+  .printhead p{margin:0 0 10px;font-size:12px}
+  .tbl td input,.tbl td select{border:0;padding:0;background:none;appearance:none;-webkit-appearance:none}
+  #tbl th:last-child,#tbl td:last-child{display:none}
+  .totals div,.card{border-color:#ccc}
+  body{color:#000}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Business Expense Log</h1><p>Log what you spend for work, see it by category and month, and hand your accountant a clean list. No sign-up.</p></div>
+    <div class="actions">
+      <button class="btn" id="print" type="button">Print / Save PDF</button>
+      <button class="btn ghost" id="csv" type="button">Download CSV</button>
+    </div>
+  </div>
+
+  <div class="printhead" id="ph"></div>
+
+  <section class="card no-print">
+    <div class="meta">
+      <label>Your name / business<input id="biz" placeholder="Sam Lee Design"></label>
+      <label>Year<input id="year" type="number" inputmode="numeric" min="2000" max="2100"></label>
+      <label>Currency sign<input id="cur" maxlength="4" placeholder="$"></label>
+    </div>
+    <form class="add" id="addf" autocomplete="off">
+      <label>Date<input id="idate" type="date"></label>
+      <label class="what">What / where<input id="iwhat" placeholder="Printer ink — Office shop"></label>
+      <label>Category<select id="icat"></select></label>
+      <label>Amount<input id="iamt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00"></label>
+      <button class="btn" type="submit">Add expense</button>
+    </form>
+    <p class="saved" id="msg" aria-live="polite" style="margin-top:8px"></p>
+  </section>
+
+  <div class="totals">
+    <div><span>Expenses</span><b id="tN">0</b></div>
+    <div><span id="tLabel">Total</span><b id="tSum">0.00</b></div>
+    <div><span>Biggest category</span><b id="tTop" style="font-family:var(--f-ui);font-size:16px">—</b></div>
+  </div>
+
+  <div class="split" id="split" hidden>
+    <section class="card"><h2>By category</h2><table class="tbl"><tbody id="bycat"></tbody></table></section>
+    <section class="card"><h2>By month</h2><table class="tbl"><tbody id="bymon"></tbody></table></section>
+  </div>
+
+  <section class="card">
+    <p class="hint no-print" id="empty">Add each expense when you pay it: the date, what it was, a category and the amount. You can edit anything in the list later.</p>
+    <div class="filter no-print" id="fwrap" hidden>Show <select id="fcat"></select></div>
+    <div class="tblwrap"><table class="tbl" id="tbl" hidden>
+      <thead><tr><th>Date</th><th>What / where</th><th>Category</th><th class="n">Amount</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="actions no-print" style="margin-top:10px"><button class="btn ghost" type="button" id="clear" hidden>Start a new log</button></div>
+  </section>
+
+  <p class="hint no-print" style="margin-top:16px">This is a record-keeping aid, not tax advice. Which expenses you can claim depends on your country and situation — keep your receipts and check with your tax authority or accountant. The categories are only labels to help you sort.</p>
+  <p class="hint no-print" style="margin-top:8px">Privacy: everything you type stays in this browser (saved locally). Nothing is sent to a server. Clearing your browser data deletes the log, so download the CSV regularly.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-expense-log-v1";
+const CATS=["Supplies","Equipment","Software & subscriptions","Phone & internet","Travel","Meals","Rent & utilities","Advertising","Professional fees","Insurance","Bank & card fees","Training","Other"];
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0;};
+const blank=()=>({biz:"",year:String(new Date().getFullYear()),cur:"$",items:[]});
+let S,F="";
+try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch{S=blank();}
+if(!Array.isArray(S.items))S.items=[];
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+const money=n=>(S.cur||"")+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const opts=(sel)=>CATS.map(c=>`<option${c===sel?" selected":""}>${esc(c)}</option>`).join("");
+
+$("icat").innerHTML=opts("Supplies");
+["biz","year","cur"].forEach(k=>{$(k).value=S[k]??"";$(k).addEventListener("input",()=>{S[k]=$(k).value;render();save();});});
+$("idate").value=today();
+
+function sums(){
+  const cat={},mon={};let total=0;
+  S.items.forEach(r=>{const a=num(r.amt);total+=a;cat[r.cat||"Other"]=(cat[r.cat||"Other"]||0)+a;
+    const m=/^\d{4}-(\d{2})/.exec(r.date||"");const k=m?MONTHS[+m[1]-1]+" "+r.date.slice(0,4):"No date";mon[k]=(mon[k]||0)+a;});
+  return {cat,mon,total};
+}
+function render(){
+  const has=!!S.items.length;
+  $("tbl").hidden=!has;$("clear").hidden=!has;$("empty").hidden=has;$("split").hidden=!has;$("fwrap").hidden=!has;
+  const used=[...new Set(S.items.map(r=>r.cat||"Other"))];
+  if(F&&!used.includes(F))F="";
+  $("fcat").innerHTML=`<option value="">All categories</option>`+used.map(c=>`<option${c===F?" selected":""}>${esc(c)}</option>`).join("");
+  $("rows").innerHTML=S.items.map((r,i)=>F&&(r.cat||"Other")!==F?"":`<tr>
+    <td><input data-i="${i}" data-k="date" type="date" value="${esc(r.date)}" aria-label="Date"></td>
+    <td><input data-i="${i}" data-k="what" value="${esc(r.what)}" aria-label="What"></td>
+    <td><select data-i="${i}" data-k="cat" aria-label="Category">${opts(r.cat)}</select></td>
+    <td class="n"><input data-i="${i}" data-k="amt" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.amt)}" aria-label="Amount"></td>
+    <td><button type="button" data-x="${i}" aria-label="Remove expense">×</button></td></tr>`).join("");
+  totals();
+}
+function totals(){
+  const {cat,mon,total}=sums();
+  $("tN").textContent=S.items.length;
+  $("tLabel").textContent=S.year?`Total (${S.year})`:"Total";
+  $("tSum").textContent=money(total);
+  const cs=Object.entries(cat).sort((a,b)=>b[1]-a[1]);
+  $("tTop").textContent=cs.length&&cs[0][1]>0?cs[0][0]:"—";
+  $("bycat").innerHTML=cs.map(([c,a])=>`<tr><td>${esc(c)}<div class="bar" style="width:${total?Math.max(2,a/total*100):0}%"></div></td><td class="n">${money(a)}</td><td class="n">${total?Math.round(a/total*100):0}%</td></tr>`).join("");
+  const ms=Object.keys(mon).sort((a,b)=>{const k=x=>x==="No date"?"9999":x.slice(4)+String(MONTHS.indexOf(x.slice(0,3))).padStart(2,"0");return k(a).localeCompare(k(b));});
+  $("bymon").innerHTML=ms.map(m=>`<tr><td>${esc(m)}</td><td class="n">${money(mon[m])}</td></tr>`).join("");
+  const ds=S.items.map(r=>r.date).filter(Boolean).sort();
+  $("ph").innerHTML=`<h2>Business expenses${S.biz?" — "+esc(S.biz):""}${S.year?" — "+esc(S.year):""}</h2><p>${ds.length?esc(ds[0])+" to "+esc(ds[ds.length-1])+" · ":""}${S.items.length} expenses · Total ${esc(money(total))}${F?" · Showing: "+esc(F):""}</p>`;
+}
+$("fcat").addEventListener("change",()=>{F=$("fcat").value;render();});
+$("rows").addEventListener("input",e=>{const t=e.target;if(t.dataset.i==null)return;S.items[+t.dataset.i][t.dataset.k]=t.value;totals();save();});
+$("rows").addEventListener("change",e=>{if(e.target.dataset.k==="cat")render();});
+$("rows").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;
+  if(!confirm("Remove this expense?"))return;S.items.splice(+x.dataset.x,1);render();save();});
+$("addf").addEventListener("submit",e=>{e.preventDefault();
+  const what=$("iwhat").value.trim(),a=num($("iamt").value);
+  if(!what){$("msg").textContent="Type what the expense was first.";$("iwhat").focus();return;}
+  if(!a){$("msg").textContent="Enter the amount.";$("iamt").focus();return;}
+  S.items.push({date:$("idate").value||today(),what,cat:$("icat").value,amt:String(Math.round(a*100)/100)});
+  S.items.sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+  $("iwhat").value="";$("iamt").value="";
+  $("msg").textContent=`Added ${money(a)} to ${$("icat").value}.`;
+  render();save();$("iwhat").focus();});
+$("clear").addEventListener("click",()=>{if(!confirm("Start a new log? This clears all expenses. Download the CSV first if you need it."))return;
+  S.items=[];F="";render();save();$("msg").textContent="Log cleared.";});
+$("csv").addEventListener("click",()=>{
+  if(!S.items.length){$("msg").textContent="Add at least one expense first.";return;}
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`,{cat,total}=sums();
+  const lines=[["date","description","category","amount"].map(q).join(","),
+    ...S.items.map(r=>[r.date,r.what,r.cat,num(r.amt).toFixed(2)].map(q).join(",")),
+    ["TOTAL","","",total.toFixed(2)].map(q).join(","),"",
+    ["category","total"].map(q).join(","),
+    ...Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([c,a])=>[c,a.toFixed(2)].map(q).join(","))];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv"}));
+  a.download=`expenses-${S.year||today()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+$("print").addEventListener("click",()=>window.print());
+render();
+</script>
+</body>
+</html>
