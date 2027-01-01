@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Recipe Cost Calculator — food cost per serving and menu price, free</title>
+<meta name="description" content="Cost a recipe from what you pay for each ingredient: cost per serving, food cost % and the menu price for your target. Converts g, kg, oz, lb, ml, cups and more. Free, no sign-up.">
+<link rel="stylesheet" href="../../assets/base.css">
+<style>
+[hidden]{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.meta{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));gap:10px}
+.hint,.saved{font-size:12px;color:var(--muted);margin:0}
+h2{font-size:15px;margin:0 0 8px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl th{font-size:12px;color:var(--muted);font-weight:600}
+.tbl td input,.tbl td select{padding:5px 6px}
+.tbl .n{text-align:right;font-family:var(--f-mono);white-space:nowrap}
+.tbl td.q input{max-width:80px}
+.tbl td.u select{max-width:86px}
+.tbl button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
+.bad{color:var(--warn);font-size:12px;font-family:var(--f-ui)}
+.totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.totals div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.totals span{display:block;font-size:12px;color:var(--muted)}
+.totals b{font-size:20px;font-family:var(--f-mono);word-break:break-all}
+.totals div.hi{border-color:var(--accent)}
+.lib{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.lib select{width:auto;max-width:100%}
+.printhead{display:none}
+@media (max-width:700px){
+  .meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .meta label:first-child{grid-column:1/-1}
+  .totals{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .totals b{font-size:16px}
+  #tbl thead{display:none}
+  #tbl,#tbl tbody{display:block;width:100%}
+  #tbl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+  #tbl td{border:0;padding:0;min-width:0}
+  #tbl td.name{grid-column:1/3;order:-2}
+  #tbl td:last-child{order:-1;text-align:right}
+  #tbl td.q input,#tbl td.u select{max-width:none;width:100%}
+  #tbl td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);font-family:var(--f-ui)}
+  #tbl td.cost{align-self:end}
+}
+@media print{
+  @page{margin:12mm}
+  .printhead{display:block}
+  .printhead h2{margin:0 0 4px;font-size:18px}
+  .printhead p{margin:0 0 10px;font-size:12px}
+  .tbl td input,.tbl td select{border:0;padding:0;background:none;appearance:none;-webkit-appearance:none}
+  #tbl th:last-child,#tbl td:last-child{display:none}
+  .totals div,.card{border-color:#ccc}
+  body{color:#000}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top no-print">
+    <div><h1>Recipe Cost Calculator</h1><p>Enter what you pay for each ingredient and how much the recipe uses. Get the cost per serving and the menu price for your target food cost. No sign-up.</p></div>
+    <div class="actions">
+      <button class="btn" id="print" type="button">Print / Save PDF</button>
+      <button class="btn ghost" id="copy" type="button">Copy summary</button>
+    </div>
+  </div>
+
+  <div class="printhead" id="ph"></div>
+
+  <section class="card no-print">
+    <div class="meta">
+      <label>Recipe<input id="name" placeholder="Banana bread"></label>
+      <label>Servings it makes<input id="serv" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label>Target food cost %<input id="target" type="number" inputmode="decimal" min="1" max="100" step="any"></label>
+      <label>Your menu price<input id="price" type="number" inputmode="decimal" min="0" step="any" placeholder="optional"></label>
+      <label>Currency sign<input id="cur" maxlength="4" placeholder="$"></label>
+    </div>
+    <div class="lib">
+      <select id="lib" aria-label="Saved recipes"></select>
+      <button class="btn ghost" type="button" id="saveR">Save recipe</button>
+      <button class="btn ghost" type="button" id="newR">New recipe</button>
+      <button class="btn ghost" type="button" id="delR" hidden>Delete saved</button>
+    </div>
+    <p class="saved" id="msg" aria-live="polite" style="margin-top:8px"></p>
+  </section>
+
+  <div class="totals">
+    <div><span>Recipe cost</span><b id="tBatch">0.00</b></div>
+    <div><span>Cost per serving</span><b id="tServ">—</b></div>
+    <div class="hi"><span id="tSugL">Price at 30% food cost</span><b id="tSug">—</b></div>
+    <div><span id="tActL">Your food cost %</span><b id="tAct">—</b></div>
+  </div>
+
+  <section class="card">
+    <h2>Ingredients</h2>
+    <p class="hint no-print" style="margin-bottom:8px">“You pay” is the price of the pack you buy (e.g. 4.50 for a 2 kg bag of flour). “Used” is how much of it goes into this recipe. Units convert within weight (g, kg, oz, lb) and volume (ml, l, tsp, tbsp, cup, fl oz); “each” is for eggs, lemons and so on.</p>
+    <div style="overflow-x:auto"><table class="tbl" id="tbl">
+      <thead><tr><th>Ingredient</th><th>You pay</th><th>Pack size</th><th>Unit</th><th>Used</th><th>Unit</th><th class="n">Cost</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="actions no-print" style="margin-top:10px"><button class="btn ghost" type="button" id="add">+ Add ingredient</button></div>
+  </section>
+
+  <p class="hint no-print" style="margin-top:16px">Food cost % = ingredient cost ÷ menu price. Many restaurants and cafés aim for roughly 25–35%, but the right number depends on your labour, rent and prices — it is a rule of thumb, not advice. Cup and spoon sizes use US measures (1 cup = 240 ml). Prices change: update them when you restock.</p>
+  <p class="hint no-print" style="margin-top:8px">Privacy: everything you type stays in this browser (saved locally). Nothing is sent to a server.</p>
+  <footer class="site-foot no-print"><a href="../../">More free apps</a><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></footer>
+</main>
+
+<script>
+const KEY="af-recipe-cost-v1";
+const UNITS={g:["w",1],kg:["w",1000],oz:["w",28.3495],lb:["w",453.592],ml:["v",1],l:["v",1000],tsp:["v",4.92892],tbsp:["v",14.7868],cup:["v",240],"fl oz":["v",29.5735],each:["e",1]};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0;};
+const ing=(n="",p="",ps="",pu="kg",u="",uu="g")=>({n,p,ps,pu,u,uu});
+const blankR=()=>({name:"",serv:"10",target:"30",price:"",items:[ing("Flour","4.50","2","kg","250","g"),ing("Eggs","3.60","12","each","2","each"),ing("","","","kg","","g")]});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||{};}catch{S={};}
+if(!S.cur&&S.cur!=="")S.cur="$";
+if(!S.r||!Array.isArray(S.r.items))S.r=blankR();
+if(!S.lib||typeof S.lib!=="object")S.lib={};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch{}}
+const money=n=>(S.cur||"")+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const uopts=sel=>Object.keys(UNITS).map(u=>`<option${u===sel?" selected":""}>${u}</option>`).join("");
+
+function cost(it){
+  const p=num(it.p),ps=num(it.ps),u=num(it.u);
+  if(!p||!ps||!u)return {c:0};
+  const a=UNITS[it.pu],b=UNITS[it.uu];
+  if(!a||!b||a[0]!==b[0])return {c:0,err:"Units don't match"};
+  return {c:p/(ps*a[1])*(u*b[1])};
+}
+function calc(){
+  let batch=0;const per=S.r.items.map(it=>{const r=cost(it);batch+=r.c;return r;});
+  const serv=num(S.r.serv),t=num(S.r.target),pr=num(S.r.price);
+  const ps=serv?batch/serv:0;
+  return {per,batch,serv,ps,sug:ps&&t?ps/(t/100):0,act:ps&&pr?ps/pr*100:0,t,pr};
+}
+function render(){
+  $("rows").innerHTML=S.r.items.map((it,i)=>`<tr>
+    <td class="name"><input data-i="${i}" data-k="n" value="${esc(it.n)}" placeholder="Ingredient" aria-label="Ingredient"></td>
+    <td class="q" data-l="You pay"><input data-i="${i}" data-k="p" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.p)}" aria-label="Pack price"></td>
+    <td class="q" data-l="Pack size"><input data-i="${i}" data-k="ps" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.ps)}" aria-label="Pack size"></td>
+    <td class="u" data-l="Unit"><select data-i="${i}" data-k="pu" aria-label="Pack unit">${uopts(it.pu)}</select></td>
+    <td class="q" data-l="Used"><input data-i="${i}" data-k="u" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.u)}" aria-label="Amount used"></td>
+    <td class="u" data-l="Unit"><select data-i="${i}" data-k="uu" aria-label="Used unit">${uopts(it.uu)}</select></td>
+    <td class="n cost" data-l="Cost" id="c${i}"></td>
+    <td><button type="button" data-x="${i}" aria-label="Remove ingredient">×</button></td></tr>`).join("");
+  ["name","serv","target","price"].forEach(k=>{if(document.activeElement!==$(k))$(k).value=S.r[k]??"";});
+  if(document.activeElement!==$("cur"))$("cur").value=S.cur;
+  renderLib();totals();
+}
+function totals(){
+  const R=calc();
+  R.per.forEach((r,i)=>{const el=$("c"+i);if(el)el.innerHTML=r.err?`<span class="bad">${r.err}</span>`:(r.c?esc(money(r.c)):"—");});
+  $("tBatch").textContent=money(R.batch);
+  $("tServ").textContent=R.ps?money(R.ps):"—";
+  $("tSugL").textContent=`Price at ${R.t||"?"}% food cost`;
+  $("tSug").textContent=R.sug?money(R.sug):"—";
+  $("tActL").textContent=R.pr?`Food cost % at ${money(R.pr)}`:"Your food cost %";
+  $("tAct").textContent=R.act?R.act.toFixed(1)+"%":"—";
+  $("ph").innerHTML=`<h2>${esc(S.r.name||"Recipe")} — recipe cost</h2><p>Makes ${esc(S.r.serv||"?")} servings · Cost per serving ${esc(R.ps?money(R.ps):"—")}</p>`;
+}
+function summary(){
+  const R=calc(),L=[`${S.r.name||"Recipe"} — makes ${S.r.serv||"?"} servings`];
+  S.r.items.forEach((it,i)=>{if(R.per[i].c)L.push(`- ${it.n||"Ingredient"}: ${it.u} ${it.uu} = ${money(R.per[i].c)}`);});
+  L.push(`Recipe cost: ${money(R.batch)}`,`Cost per serving: ${R.ps?money(R.ps):"—"}`);
+  if(R.sug)L.push(`Price at ${R.t}% food cost: ${money(R.sug)}`);
+  if(R.act)L.push(`Food cost at ${money(R.pr)}: ${R.act.toFixed(1)}%`);
+  return L.join("\n");
+}
+function renderLib(){
+  const names=Object.keys(S.lib).sort((a,b)=>a.localeCompare(b));
+  $("lib").innerHTML=`<option value="">${names.length?"Saved recipes…":"No saved recipes yet"}</option>`+names.map(n=>`<option${n===S.r.name?" selected":""}>${esc(n)}</option>`).join("");
+  $("delR").hidden=!(S.r.name&&S.lib[S.r.name]);
+}
+["name","serv","target","price"].forEach(k=>$(k).addEventListener("input",()=>{S.r[k]=$(k).value;totals();renderLib();save();}));
+$("cur").addEventListener("input",()=>{S.cur=$("cur").value;totals();save();});
+$("rows").addEventListener("input",e=>{const t=e.target;if(t.dataset.i==null)return;S.r.items[+t.dataset.i][t.dataset.k]=t.value;totals();save();});
+$("rows").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;S.r.items.splice(+x.dataset.x,1);render();save();});
+$("add").addEventListener("click",()=>{const last=S.r.items[S.r.items.length-1];S.r.items.push(ing("","","",last?last.pu:"kg","",last?last.uu:"g"));render();save();
+  const ins=$("rows").querySelectorAll('input[data-k="n"]');if(ins.length)ins[ins.length-1].focus();});
+$("saveR").addEventListener("click",()=>{const n=(S.r.name||"").trim();
+  if(!n){$("msg").textContent="Give the recipe a name first.";$("name").focus();return;}
+  S.r.name=n;S.lib[n]=JSON.parse(JSON.stringify(S.r));renderLib();save();$("msg").textContent=`Saved “${n}”.`;});
+$("lib").addEventListener("change",()=>{const n=$("lib").value;if(!n||!S.lib[n])return;
+  S.r=JSON.parse(JSON.stringify(S.lib[n]));render();save();$("msg").textContent=`Opened “${n}”.`;});
+$("newR").addEventListener("click",()=>{S.r={name:"",serv:"",target:S.r.target||"30",price:"",items:[ing(),ing(),ing()]};render();save();$("msg").textContent="New recipe. Save it when you're done.";$("name").focus();});
+$("delR").addEventListener("click",()=>{const n=S.r.name;if(!S.lib[n]||!confirm(`Delete saved recipe “${n}”?`))return;delete S.lib[n];renderLib();save();$("msg").textContent=`Deleted “${n}” from saved recipes.`;});
+$("copy").addEventListener("click",async()=>{const t=summary();
+  try{await navigator.clipboard.writeText(t);$("msg").textContent="Summary copied.";}
+  catch{prompt("Copy this summary:",t);}});
+$("print").addEventListener("click",()=>window.print());
+render();
+</script>
+</body>
+</html>

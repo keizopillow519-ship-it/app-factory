@@ -134,5 +134,13 @@
     "path": "apps/017-expense-log/",
     "launched": "2027-01-01",
     "status": "live"
+  },
+  {
+    "id": "018-recipe-cost",
+    "name": "Recipe Cost Calculator",
+    "tagline": "Cost a recipe from what you pay for each ingredient: cost per serving, food cost % and the menu price for your target.",
+    "path": "apps/018-recipe-cost/",
+    "launched": "2027-01-02",
+    "status": "live"
   }
 ]

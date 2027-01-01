@@ -27,6 +27,7 @@ One small, useful web app every day. English, worldwide, free to try.
 | 015 | [Loyalty Punch Card Maker](apps/015-punch-card/) | 2026-12-30 |
 | 016 | [Price Increase Notice Maker](apps/016-price-increase/) | 2026-12-31 |
 | 017 | [Business Expense Log](apps/017-expense-log/) | 2027-01-01 |
+| 018 | [Recipe Cost Calculator](apps/018-recipe-cost/) | 2027-01-02 |
 
 ## Publishing
 Static files only. Served with GitHub Pages from `main` (root).
